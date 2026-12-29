@@ -67,21 +67,29 @@ describe('Account', () => {
     expect(JSON.stringify(account.summary())).not.toContain('hash-secreto');
   });
 
-  it('enlaza un solo Google, y solo si responde por el correo', () => {
+  it('enlaza una identidad por servicio, y solo si responde por el correo', () => {
     const identity = {
-      subject: 'google-1',
+      provider: 'servicio-a',
+      subject: 'persona-1',
       email: 'Ana@example.com',
       ownsEmail: true,
     };
     const account = create();
     const link = (change: Partial<typeof identity>) => () =>
-      account.linkGoogle({ ...identity, ...change });
+      account.linkIdentity({ ...identity, ...change });
 
     expect(link({ ownsEmail: false })).toThrow('confirmar');
     expect(link({ email: 'otra@example.com' })).toThrow('confirmar');
     expect(link({})).not.toThrow();
     expect(link({})).not.toThrow();
-    expect(link({ subject: 'google-2' })).toThrow('confirmar');
+    expect(link({ subject: 'persona-2' })).toThrow('confirmar');
+    expect(
+      link({ provider: 'servicio-b', subject: 'persona-2' }),
+    ).not.toThrow();
+    expect(account.toData().identities).toEqual([
+      { provider: 'servicio-a', subject: 'persona-1' },
+      { provider: 'servicio-b', subject: 'persona-2' },
+    ]);
   });
 
   it('no permite cambiar el DNI', () => {
