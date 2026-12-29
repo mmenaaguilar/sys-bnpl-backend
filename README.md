@@ -48,4 +48,4 @@ Hasta que exista el módulo `auth`, el usuario se indica con las cabeceras `x-us
 
 ## Estado
 
-Fase 1: base común y módulo de contabilidad (`accounting`). Todavía no hay rutas de negocio.
+Fase 2: base común, contabilidad (`accounting`) y evaluación crediticia (`risk`). Todavía no hay rutas de negocio.
