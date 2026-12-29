@@ -63,6 +63,17 @@ describe('RiskService', () => {
     expect(await availableLimit()).toEqual(pen(290_00));
   });
 
+  it('una compra cumplida sube el nivel y devolverla lo baja', async () => {
+    await risk.completePurchase(customer, 'credit-1', pen(100_00));
+    await risk.reserveLimit(customer, 'credit-2', pen(250_00));
+    await risk.reserveLimit(customer, 'credit-3', pen(250_00));
+    expect(await availableLimit()).toEqual(pen(0));
+
+    await risk.releaseLimit(customer, 'credit-3', pen(250_00));
+    await risk.revokePurchase(customer, 'credit-1');
+    expect(await availableLimit()).toEqual(pen(50_00));
+  });
+
   it('no mezcla el cupo de clientes distintos', async () => {
     await risk.reserveLimit('customer-2', 'credit-1', pen(300_00));
 

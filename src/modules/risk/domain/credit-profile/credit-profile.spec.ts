@@ -6,6 +6,7 @@ import {
   PurchaseRejectedError,
 } from './credit-profile.errors.js';
 import { CreditProfile } from './credit-profile.js';
+import type { LevelPolicy } from './credit-profile.model.js';
 
 const pen = (cents: number) => Money.of(cents, 'PEN');
 
@@ -14,6 +15,15 @@ const createProfile = (maxActivePurchases = 1) =>
     creditLimit: pen(300_00),
     maxActivePurchases,
   });
+
+const policy: LevelPolicy = {
+  minimumPurchase: pen(100_00),
+  levels: [
+    { completedPurchases: 0, maxActivePurchases: 1, creditLimit: pen(300_00) },
+    { completedPurchases: 1, maxActivePurchases: 2, creditLimit: pen(500_00) },
+    { completedPurchases: 3, maxActivePurchases: 3, creditLimit: pen(800_00) },
+  ],
+};
 
 describe('CreditProfile', () => {
   it('aprueba una compra igual al límite y rechaza un céntimo más', () => {
@@ -124,8 +134,75 @@ describe('CreditProfile', () => {
     );
   });
 
+  it('sube de nivel con 1 y 3 compras cumplidas', () => {
+    const profile = createProfile();
+    const limits = ['credit-1', 'credit-2', 'credit-3', 'credit-4'].map(
+      (purchaseId) => {
+        profile.completePurchase(purchaseId, pen(100_00), policy);
+        const { creditLimit, maxActivePurchases } = profile.toData();
+        return [creditLimit.cents, maxActivePurchases];
+      },
+    );
+
+    expect(limits).toEqual([
+      [500_00, 2],
+      [500_00, 2],
+      [800_00, 3],
+      [800_00, 3],
+    ]);
+  });
+
+  it('no cuenta compras pequeñas ni la misma dos veces', () => {
+    const profile = createProfile();
+    profile.completePurchase('credit-1', pen(99_99), policy);
+    expect(profile.availableLimit).toEqual(pen(300_00));
+
+    for (let time = 0; time < 3; time++) {
+      profile.completePurchase('credit-2', pen(100_00), policy);
+    }
+    expect(profile.availableLimit).toEqual(pen(500_00));
+  });
+
+  it('al devolver una compra cumplida baja de nivel sin tocar las abiertas', () => {
+    const profile = createProfile();
+    profile.completePurchase('credit-1', pen(100_00), policy);
+    profile.reserveLimit('credit-2', pen(250_00));
+    profile.reserveLimit('credit-3', pen(250_00));
+
+    profile.revokePurchase('credit-1', policy);
+    expect(profile.availableLimit).toEqual(pen(0));
+    expect(profile.activePurchases).toBe(2);
+    expect(profile.assess(pen(1))).toMatchObject({
+      reason: 'too-many-active-purchases',
+    });
+
+    profile.releaseLimit('credit-2', pen(250_00));
+    profile.releaseLimit('credit-3', pen(250_00));
+    expect(profile.availableLimit).toEqual(pen(300_00));
+  });
+
+  it('devolver una compra que no contaba no cambia el nivel', () => {
+    const profile = createProfile();
+    profile.completePurchase('credit-1', pen(100_00), policy);
+    profile.revokePurchase('credit-2', policy);
+
+    expect(profile.availableLimit).toEqual(pen(500_00));
+  });
+
+  it('subir de nivel no quita un bloqueo', () => {
+    const profile = createProfile();
+    profile.block('overdue');
+    profile.completePurchase('credit-1', pen(100_00), policy);
+
+    expect(profile.assess(pen(10_00))).toMatchObject({ reason: 'blocked' });
+  });
+
   it('se recupera igual a como se guardó', () => {
     const profile = createProfile();
+    profile.completePurchase('credit-0', pen(100_00), {
+      ...policy,
+      levels: policy.levels.slice(0, 1),
+    });
     profile.reserveLimit('credit-1', pen(100_00));
     profile.block('overdue');
 
