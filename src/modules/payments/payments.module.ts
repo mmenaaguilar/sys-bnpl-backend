@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { environment } from '../../config/environment.js';
 import { PaymentsController } from './adapters/http/payments.controller.js';
 import { WebhooksController } from './adapters/http/webhooks.controller.js';
 import { PaymentsJobs } from './adapters/jobs/payments.jobs.js';
@@ -35,10 +36,7 @@ import { VerifyPendingAttempts } from './use-cases/verify-pending-attempts/verif
     PaymentsJobs,
     {
       provide: SimulatedGateway,
-      useFactory: () =>
-        new SimulatedGateway({
-          baseUrl: `http://localhost:${process.env.PORT ?? 3000}`,
-        }),
+      useFactory: () => new SimulatedGateway({ baseUrl: environment.frontUrl }),
     },
     {
       provide: PAYMENT_GATEWAYS,

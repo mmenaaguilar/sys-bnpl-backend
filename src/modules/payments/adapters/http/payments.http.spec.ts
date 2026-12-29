@@ -45,6 +45,14 @@ describe('Rutas de payments', () => {
     await request(server).get(chargePath).expect(200);
   });
 
+  it('el enlace de pago abre la página del front', async () => {
+    const outcome = await app.get(StartCharge).execute(chargeInput);
+
+    expect(outcome).toMatchObject({
+      paymentUrl: `http://localhost:4200${chargePath}`,
+    });
+  });
+
   it('protege el pago de otros clientes y de quien no se identifica', async () => {
     await request(server).get(path).expect(401);
     await historyOf('customer-2').expect(404);

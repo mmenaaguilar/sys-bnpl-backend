@@ -52,7 +52,7 @@ describe('Rutas de merchants', () => {
     expect(seen).toEqual({
       id: body.orderId,
       merchantId: 'demo-store',
-      merchantName: 'Tienda de prueba',
+      merchantName: 'Zapatería Andina',
       amount: { cents: 300_00, currency: 'PEN' },
       description: 'Zapatillas',
       status: 'pending',

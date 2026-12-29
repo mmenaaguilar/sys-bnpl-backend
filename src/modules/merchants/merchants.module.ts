@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { AccountingModule } from '../accounting/index.js';
 import { MerchantsController } from './adapters/http/merchants.controller.js';
 import { MerchantsJobs } from './adapters/jobs/merchants.jobs.js';
-import { readDemoMerchant } from './adapters/memory/demo-merchant.js';
+import { readDemoMerchants } from './adapters/memory/demo-merchants.js';
 import { MerchantMemoryRepository } from './adapters/memory/merchant-memory.repository.js';
 import { NoticeMemoryRepository } from './adapters/memory/notice-memory.repository.js';
 import { OrderMemoryRepository } from './adapters/memory/order-memory.repository.js';
@@ -21,7 +21,7 @@ import { MerchantsService } from './merchants.service.js';
     MerchantsJobs,
     {
       provide: MERCHANT_REPOSITORY,
-      useFactory: () => new MerchantMemoryRepository(readDemoMerchant()),
+      useFactory: () => new MerchantMemoryRepository(readDemoMerchants()),
     },
     { provide: ORDER_REPOSITORY, useClass: OrderMemoryRepository },
     { provide: NOTICE_REPOSITORY, useClass: NoticeMemoryRepository },

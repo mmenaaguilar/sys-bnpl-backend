@@ -348,12 +348,12 @@ describe('Recorrido de una compra en cuotas', () => {
       {
         recipientId: 'ana',
         subject: 'Tu cuota vence pronto',
-        message: 'Cuota 2 de tu compra en Tienda de prueba: S/ 75.00.',
+        message: 'Cuota 2 de tu compra en Zapatería Andina: S/ 75.00.',
       },
       expect.objectContaining({ subject: 'Tu cuota vence hoy' }),
       expect.objectContaining({
         subject: 'Tu cuota está atrasada',
-        message: 'Cuota 2 de tu compra en Tienda de prueba: S/ 80.00.',
+        message: 'Cuota 2 de tu compra en Zapatería Andina: S/ 80.00.',
       }),
     ]);
   });

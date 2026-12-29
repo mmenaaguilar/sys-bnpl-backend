@@ -62,20 +62,20 @@ Hasta que exista el módulo `auth`, el usuario se indica con las cabeceras `x-us
 - `GET /payments/:reference`: historial de un pago, solo para su cliente.
 - `POST /payments/:reference/method`: cierra el intento abierto y abre otro. Cuerpo: `{ "method": "simulated" }`.
 - `POST /webhooks/:method`: avisos firmados de las pasarelas.
-- `GET /simulated-gateway/charges/:code`: estado de un cobro simulado.
+- `GET /simulated-gateway/charges/:code`: estado de un cobro simulado. El enlace de pago abre esta misma ruta en el front (`FRONT_URL`).
 - `POST /simulated-gateway/charges/:code`: paga o rechaza un cobro simulado. Cuerpo: `{ "result": "approved", "webhooks": 1 }`; `webhooks` va de 0 (aviso perdido) a 5 (repetido).
 
 Un error de negocio responde 422 con su mensaje.
 
-## Tienda de prueba
+## Tiendas de prueba
 
-Se activa si `DEMO_MERCHANT_KEY` y `DEMO_MERCHANT_WEBHOOK_SECRET` tienen un valor en `.env`. Genera cada una con:
+Hay dos, Zapatería Andina y Tecno Sur. Cada una se activa si su clave y su secreto tienen un valor en `.env`: `DEMO_MERCHANT_KEY` y `DEMO_MERCHANT_WEBHOOK_SECRET` para la primera, `DEMO_MERCHANT_2_KEY` y `DEMO_MERCHANT_2_WEBHOOK_SECRET` para la segunda. Genera cada valor con:
 
 ```bash
 node -e "console.log(crypto.randomBytes(32).toString('hex'))"
 ```
 
-Los avisos van a `DEMO_MERCHANT_URL/webhooks/sys-bnpl` con la cabecera `x-sys-bnpl-signature: t=<segundos>,v1=<firma>`. La firma es el HMAC-SHA256 de `<segundos>.<cuerpo>` con el secreto de avisos. La tienda debe comprobarla e ignorar los avisos antiguos y los que tengan un `id` repetido.
+Los avisos van a `/webhooks/sys-bnpl` en la dirección de cada tienda (`DEMO_MERCHANT_URL` o `DEMO_MERCHANT_2_URL`) con la cabecera `x-sys-bnpl-signature: t=<segundos>,v1=<firma>`. La firma es el HMAC-SHA256 de `<segundos>.<cuerpo>` con el secreto de avisos. La tienda debe comprobarla e ignorar los avisos antiguos y los que tengan un `id` repetido.
 
 ## Estado
 
