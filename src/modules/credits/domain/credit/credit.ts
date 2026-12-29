@@ -123,6 +123,12 @@ export class Credit {
       .map(({ number }) => number);
   }
 
+  get overdueNumbers(): readonly number[] {
+    return this.installments
+      .filter(({ status }) => status === 'overdue')
+      .map(({ number }) => number);
+  }
+
   toData(): CreditData {
     return {
       ...this.details,

@@ -16,7 +16,7 @@ import {
 } from '../../contracts/credit-repository.interface.js';
 import { installmentReference } from '../../domain/credit/credit.js';
 
-/** Vence cuotas, aplica la mora, bloquea al cliente y registra pérdidas. */
+/** Vence cuotas, aplica la mora, avisa a `risk` y registra pérdidas. */
 @Injectable()
 export class ProcessOverdueCredits {
   private readonly logger = new Logger(ProcessOverdueCredits.name);
@@ -69,7 +69,13 @@ export class ProcessOverdueCredits {
         credit.customerId,
         loss ? 'credit-loss' : 'overdue',
       );
+      await this.risk.recordLatePayment(
+        credit.customerId,
+        credit.id,
+        credit.overdueNumbers,
+      );
       if (!loss) return;
+      await this.risk.recordLoss(credit.customerId, credit.id);
       await this.accounting.record({
         concept: 'Crédito incobrable',
         reference: `credit-loss:${credit.id}`,

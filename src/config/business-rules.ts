@@ -18,27 +18,33 @@ export const businessRules = {
     /** Días en que se siguen buscando cobros tardíos de un crédito cerrado. */
     latePaymentSearchDays: 7,
   },
-  customerLevels: {
-    /** Total mínimo para que una compra cumplida cuente. */
-    minimumPurchase: Money.of(100_00, 'PEN'),
+  customer: {
+    points: {
+      /** Total mínimo para que una compra dé puntos. */
+      minimumPurchase: Money.of(100_00, 'PEN'),
+      /** Cada vez que el total lo contiene completo da un punto. */
+      amountPerPoint: Money.of(10_00, 'PEN'),
+      maxPerPurchase: 30,
+      /** Puntos que resta el primer atraso, el segundo y los siguientes. */
+      latePenalties: [10, 20, 30],
+      /** Días en que un atraso agrava los siguientes. */
+      lateWindowDays: 365,
+    },
     /** De menor a mayor; el primero es el de un cliente nuevo. */
-    levels: [
-      {
-        completedPurchases: 0,
-        maxActivePurchases: 1,
-        creditLimit: Money.of(300_00, 'PEN'),
-      },
-      {
-        completedPurchases: 1,
-        maxActivePurchases: 2,
-        creditLimit: Money.of(500_00, 'PEN'),
-      },
-      {
-        completedPurchases: 3,
-        maxActivePurchases: 3,
-        creditLimit: Money.of(800_00, 'PEN'),
-      },
+    purchaseLevels: [
+      { points: 0, maxActivePurchases: 1 },
+      { points: 10, maxActivePurchases: 2 },
+      { points: 60, maxActivePurchases: 3 },
     ],
+    /** De menor a mayor; el último es el tope. */
+    limitLevels: [
+      { points: 0, creditLimit: Money.of(300_00, 'PEN') },
+      { points: 40, creditLimit: Money.of(400_00, 'PEN') },
+      { points: 100, creditLimit: Money.of(500_00, 'PEN') },
+      { points: 180, creditLimit: Money.of(600_00, 'PEN') },
+    ],
+    /** Días entre el primer pago y la primera subida, y entre subidas. */
+    limitWaitDays: 60,
   },
   merchant: {
     commissionPercent: 8,
