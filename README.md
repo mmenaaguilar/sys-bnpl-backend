@@ -46,12 +46,15 @@ npm run build
 
 ## Acceso
 
-- **Clientes y administradores:** entran con un código de un solo uso que llega a su correo o, si la crearon, con su contraseña. Quien la olvida entra con un código y crea otra. La sesión va en una cookie `HttpOnly` y se puede anular al instante.
+- **Clientes y administradores:** entran con un código de un solo uso que llega a su correo o, si la crearon, con su contraseña. También con Google, si está activo. Quien la olvida entra con un código y crea otra. La sesión va en una cookie `HttpOnly` y se puede anular al instante.
 - **Administrador:** solo el correo de `ADMIN_EMAIL`, si se configura antes de que entre por primera vez.
 - **Tiendas:** su servidor envía su clave en `x-merchant-key`.
 - **Clientes de prueba:** `ana@example.com`, `luis@example.com` y `rosa@example.com`, solo con `NODE_ENV=development`.
 
 La aplicación no arranca fuera de `development` o `test` sin `RESEND_API_KEY`.
+
+### Google
+Se activa con `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` en `.env`, de un cliente OAuth de tipo "Aplicación web". Su URI de redirección autorizado es `<FRONT_URL>/api/auth/google/callback`; en desarrollo, `http://localhost:4200/api/auth/google/callback`. Lleva a la misma cuenta que los otros métodos si el correo coincide.
 
 ### Correos
 Con `RESEND_API_KEY` en `.env`, los códigos se envían con [Resend](https://resend.com). `EMAIL_FROM` es el remitente; vacío usa el de prueba de Resend, que **solo entrega al correo con el que se creó esa cuenta**. Para enviar a cualquiera hay que verificar un dominio propio.
@@ -60,6 +63,8 @@ En desarrollo, si falta la clave o Resend no acepta el envío, el código aparec
 
 ## Rutas
 
+- `GET /auth/methods`: formas de entrar activas.
+- `GET /auth/google`: lleva a Google y, al volver, a la página de entrada del front.
 - `POST /auth/code`: envía un código al correo. Cuerpo: `{ "email": "..." }`.
 - `POST /auth/session`: entra con el código o la contraseña y abre la sesión. Cuerpo: `{ "email": "...", "code": "..." }` o `{ "email": "...", "password": "..." }`.
 - `POST /auth/password`: crea o cambia la contraseña, hasta 15 minutos después de entrar. Cierra las demás sesiones. Cuerpo: `{ "password": "..." }`.

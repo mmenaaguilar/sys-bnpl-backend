@@ -37,12 +37,14 @@ import {
 import {
   DniAlreadyUsedError,
   RecentSignInRequiredError,
+  UnconfirmedIdentityError,
 } from './domain/account/account.errors.js';
 import type {
   AccountSummary,
   Profile,
 } from './domain/account/account.model.js';
 import { Account } from './domain/account/account.js';
+import type { ExternalIdentity } from './domain/account/identity.model.js';
 import { InvalidLoginCodeError } from './domain/login-code/login-code.errors.js';
 import { LoginCode } from './domain/login-code/login-code.js';
 import type { Session } from './domain/session/session.model.js';
@@ -136,6 +138,21 @@ export class AuthService {
       const attempts = await this.attempts.findByEmail(email);
       attempts?.clear();
       if (attempts) await this.attempts.save(attempts);
+      return this.openSession(account);
+    });
+  }
+
+  /** Lleva a la misma cuenta que los otros métodos si el correo coincide. */
+  signInWithIdentity(identity: ExternalIdentity): Promise<SignIn> {
+    return this.unitOfWork.run(async () => {
+      const linked = await this.accounts.findByGoogle(identity.subject);
+      if (linked) return this.openSession(linked);
+      if (!identity.ownsEmail) throw new UnconfirmedIdentityError();
+      const account = await this.findOrCreate(
+        Account.normalizeEmail(identity.email),
+      );
+      account.linkGoogle(identity);
+      await this.accounts.save(account);
       return this.openSession(account);
     });
   }

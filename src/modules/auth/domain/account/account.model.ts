@@ -15,6 +15,8 @@ export interface NewAccount {
 export interface AccountData extends NewAccount {
   readonly profile?: Profile;
   readonly passwordHash?: string;
+  /** Identificador de su cuenta de Google, si ya entró con ella. */
+  readonly googleSubject?: string;
 }
 
 export interface PasswordRules {

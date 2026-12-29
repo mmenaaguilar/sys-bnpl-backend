@@ -1,6 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
-import type { CookieOptions, Request } from 'express';
+import type { CookieOptions, Request, Response } from 'express';
 import { environment } from '../../../../config/environment.js';
+import type { SignIn } from '../../auth.service.js';
 
 export const SESSION_COOKIE = 'sys-bnpl-session';
 
@@ -12,8 +13,21 @@ export const sessionCookieOptions = (): CookieOptions => ({
   path: '/',
 });
 
-export function readSessionCookie(request: Request): string | undefined {
-  const prefix = `${SESSION_COOKIE}=`;
+export function setSessionCookie(
+  response: Response,
+  { token, expiresAt }: SignIn,
+): void {
+  response.cookie(SESSION_COOKIE, token, {
+    ...sessionCookieOptions(),
+    expires: expiresAt,
+  });
+}
+
+export const readSessionCookie = (request: Request) =>
+  readCookie(request, SESSION_COOKIE);
+
+export function readCookie(request: Request, name: string): string | undefined {
+  const prefix = `${name}=`;
   return request
     .header('cookie')
     ?.split(';')

@@ -22,6 +22,12 @@ export class RecentSignInRequiredError extends DomainError {
   }
 }
 
+export class UnconfirmedIdentityError extends DomainError {
+  constructor() {
+    super('No pudimos confirmar que ese correo sea tuyo. Entra con un código.');
+  }
+}
+
 export class DniAlreadyUsedError extends DomainError {
   constructor() {
     super('Ese DNI ya tiene una cuenta. Entra con el correo que usaste antes.');

@@ -32,6 +32,10 @@ export class AccountMemoryRepository implements AccountRepository {
     return this.findWhere((account) => account.email === email);
   }
 
+  async findByGoogle(subject: string): Promise<Account | undefined> {
+    return this.findWhere(({ googleSubject }) => googleSubject === subject);
+  }
+
   async findByDni(dni: string): Promise<Account | undefined> {
     return this.findWhere(({ profile }) => profile?.dni === dni);
   }

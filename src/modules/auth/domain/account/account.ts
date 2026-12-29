@@ -2,6 +2,7 @@ import {
   InvalidEmailError,
   InvalidProfileError,
   ProfileAlreadyCompletedError,
+  UnconfirmedIdentityError,
   WeakPasswordError,
 } from './account.errors.js';
 import type {
@@ -11,6 +12,7 @@ import type {
   PasswordRules,
   Profile,
 } from './account.model.js';
+import type { ExternalIdentity } from './identity.model.js';
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DNI = /^\d{8}$/;
@@ -77,6 +79,16 @@ export class Account {
 
   changePassword(passwordHash: string): void {
     this.data = { ...this.data, passwordHash };
+  }
+
+  /** Solo si el correo es suyo y la cuenta no tiene ya otro Google. */
+  linkGoogle({ subject, email, ownsEmail }: ExternalIdentity): void {
+    const { email: ownEmail, googleSubject = subject } = this.data;
+    const isSameEmail = Account.normalizeEmail(email) === ownEmail;
+    if (!ownsEmail || !isSameEmail || googleSubject !== subject) {
+      throw new UnconfirmedIdentityError();
+    }
+    this.data = { ...this.data, googleSubject: subject };
   }
 
   summary(): AccountSummary {
