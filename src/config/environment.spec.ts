@@ -14,4 +14,13 @@ describe('environment', () => {
 
     expect(environment.frontUrl).toBe(expected);
   });
+
+  it('activa Mercado Pago solo con su clave y el correo', () => {
+    vi.stubEnv('MERCADO_PAGO_ACCESS_TOKEN', 'token');
+    vi.stubEnv('MERCADO_PAGO_PAYER_EMAIL', '');
+    expect(environment.mercadoPago).toBeUndefined();
+
+    vi.stubEnv('MERCADO_PAGO_PAYER_EMAIL', 'comprador@example.com');
+    expect(environment.mercadoPago).toMatchObject({ accessToken: 'token' });
+  });
 });

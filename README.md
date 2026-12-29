@@ -69,6 +69,12 @@ Hasta que exista el módulo `auth`, el usuario se indica con las cabeceras `x-us
 
 Un error de negocio responde 422 con su mensaje.
 
+## Mercado Pago
+Usa Checkout Pro con la Orders API. El medio `mercado-pago` se activa al completar en `.env`:
+- `MERCADO_PAGO_ACCESS_TOKEN`: el Access Token de **prueba** de la aplicación.
+- `MERCADO_PAGO_PAYER_EMAIL`: correo del comprador de prueba. Es provisional, hasta que el cliente tenga su cuenta.
+- `MERCADO_PAGO_WEBHOOK_SECRET`: firma secreta de los avisos, del evento "Order (Mercado Pago)" hacia `https://<api>/webhooks/mercado-pago`. Sin ella los avisos se rechazan, y el pago se confirma cuando el cliente vuelve o al vencer el enlace.
+
 ## Tienda de prueba
 
 Se activa si `DEMO_MERCHANT_KEY` y `DEMO_MERCHANT_WEBHOOK_SECRET` tienen un valor en `.env`. Genera cada una con:

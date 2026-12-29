@@ -1,4 +1,9 @@
 import { Module } from '@nestjs/common';
+import { environment } from '../../config/environment.js';
+import {
+  CLOCK,
+  type Clock,
+} from '../../infrastructure/contracts/clock.interface.js';
 import { PaymentsController } from './adapters/http/payments.controller.js';
 import { WebhooksController } from './adapters/http/webhooks.controller.js';
 import { PaymentsJobs } from './adapters/jobs/payments.jobs.js';
@@ -6,6 +11,7 @@ import { ExchangeRatesMemory } from './adapters/memory/exchange-rates-memory.js'
 import { PaymentMemoryRepository } from './adapters/memory/payment-memory.repository.js';
 import { RefundMemoryRepository } from './adapters/memory/refund-memory.repository.js';
 import { WebhookMemoryRepository } from './adapters/memory/webhook-memory.repository.js';
+import { MercadoPagoGateway } from './adapters/mercado-pago/mercado-pago.gateway.js';
 import { PaymentGatewaysRegistry } from './adapters/payment-gateways.registry.js';
 import { SimulatedController } from './adapters/simulated/simulated.controller.js';
 import { SimulatedGateway } from './adapters/simulated/simulated.gateway.js';
@@ -42,9 +48,21 @@ import { VerifyPendingAttempts } from './use-cases/verify-pending-attempts/verif
     },
     {
       provide: PAYMENT_GATEWAYS,
-      useFactory: (simulated: SimulatedGateway) =>
-        new PaymentGatewaysRegistry([simulated]),
-      inject: [SimulatedGateway],
+      useFactory: (simulated: SimulatedGateway, clock: Clock) => {
+        const { mercadoPago } = environment;
+        return new PaymentGatewaysRegistry([
+          simulated,
+          ...(mercadoPago
+            ? [
+                new MercadoPagoGateway({
+                  ...mercadoPago,
+                  now: () => clock.now(),
+                }),
+              ]
+            : []),
+        ]);
+      },
+      inject: [SimulatedGateway, CLOCK],
     },
     { provide: PAYMENT_REPOSITORY, useClass: PaymentMemoryRepository },
     { provide: REFUND_REPOSITORY, useClass: RefundMemoryRepository },
