@@ -46,12 +46,17 @@ npm run build
 
 ## Acceso
 
-- **Clientes y administradores:** entran con un código de un solo uso que llega a su correo. En desarrollo aparece en la consola del backend. La sesión va en una cookie `HttpOnly` y se puede anular al instante.
+- **Clientes y administradores:** entran con un código de un solo uso que llega a su correo. La sesión va en una cookie `HttpOnly` y se puede anular al instante.
 - **Administrador:** solo el correo de `ADMIN_EMAIL`, si se configura antes de que entre por primera vez.
 - **Tiendas:** su servidor envía su clave en `x-merchant-key`.
 - **Clientes de prueba:** `ana@example.com`, `luis@example.com` y `rosa@example.com`, solo con `NODE_ENV=development`.
 
-La aplicación no arranca fuera de `development` o `test` mientras los códigos salgan por consola.
+La aplicación no arranca fuera de `development` o `test` sin `RESEND_API_KEY`.
+
+### Correos
+Con `RESEND_API_KEY` en `.env`, los códigos se envían con [Resend](https://resend.com). `EMAIL_FROM` es el remitente; vacío usa el de prueba de Resend, que **solo entrega al correo con el que se creó esa cuenta**. Para enviar a cualquiera hay que verificar un dominio propio.
+
+En desarrollo, si falta la clave o Resend no acepta el envío, el código aparece en la consola del backend.
 
 ## Rutas
 

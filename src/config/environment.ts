@@ -11,6 +11,13 @@ export const environment = {
   get adminEmail(): string | undefined {
     return process.env.ADMIN_EMAIL?.trim().toLowerCase() || undefined;
   },
+  /** Envío de correos con Resend, o `undefined` si no está configurado. */
+  get resend() {
+    const { RESEND_API_KEY: apiKey, EMAIL_FROM: from } = process.env;
+    return apiKey
+      ? { apiKey, from: from || 'sys-bnpl <onboarding@resend.dev>' }
+      : undefined;
+  },
   /** Claves de PayPal, o `undefined` si no está configurado. */
   get paypal() {
     const {
