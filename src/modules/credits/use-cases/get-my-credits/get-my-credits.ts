@@ -1,10 +1,14 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { GetPaymentHistory } from '../../../payments/index.js';
 import {
   CREDIT_REPOSITORY,
   type CreditRepository,
 } from '../../contracts/credit-repository.interface.js';
-import type { Credit } from '../../domain/credit/credit.js';
-import type { CreditSummary } from './get-my-credits.model.js';
+import {
+  type Credit,
+  installmentReference,
+} from '../../domain/credit/credit.js';
+import type { CreditDetail, CreditSummary } from './get-my-credits.model.js';
 
 function summarize(credit: Credit): CreditSummary {
   const data = credit.toData();
@@ -36,6 +40,7 @@ function summarize(credit: Credit): CreditSummary {
 export class GetMyCredits {
   constructor(
     @Inject(CREDIT_REPOSITORY) private readonly credits: CreditRepository,
+    private readonly history: GetPaymentHistory,
   ) {}
 
   async execute(customerId: string): Promise<CreditSummary[]> {
@@ -46,8 +51,16 @@ export class GetMyCredits {
   async findOne(
     customerId: string,
     creditId: string,
-  ): Promise<CreditSummary | undefined> {
+  ): Promise<CreditDetail | undefined> {
     const credit = await this.credits.findById(creditId);
-    return credit?.customerId === customerId ? summarize(credit) : undefined;
+    if (credit?.customerId !== customerId) return undefined;
+    const next = credit.nextUnpaidNumber;
+    const nextPayment =
+      next &&
+      (await this.history.execute(
+        installmentReference(credit.id, next),
+        customerId,
+      ));
+    return { ...summarize(credit), nextPayment: nextPayment || undefined };
   }
 }

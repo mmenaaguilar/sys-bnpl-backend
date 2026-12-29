@@ -55,7 +55,7 @@ Hasta que exista el módulo `auth`, el usuario se indica con las cabeceras `x-us
 - `GET /orders/:id/quote`: cuotas, fechas, mora y evaluación, antes de aceptar.
 - `POST /orders/:id/return`: la tienda devuelve la compra completa. Solo con el rol `merchant`.
 - `POST /credits`: crea la compra en cuotas. Cuerpo: `{ "orderId": "...", "acceptsTerms": true }`.
-- `GET /credits` y `GET /credits/:id`: compras del cliente, con sus cuotas.
+- `GET /credits` y `GET /credits/:id`: compras del cliente, con sus cuotas. La segunda incluye el pago de la siguiente cuota, si ya se intentó.
 - `GET /credit-profile`: puntos, cupo, compras a la vez e historial, solo los del propio cliente.
 - `POST /credits/:id/installments/:number/payment`: inicia el pago de una cuota y devuelve el enlace. Cuerpo: `{ "method": "simulated" }`.
 - `GET /credits/portfolio`: deuda, mora, pérdidas y ganancia. Solo con el rol `admin`.
