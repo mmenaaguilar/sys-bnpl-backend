@@ -1,12 +1,16 @@
 import { Module } from '@nestjs/common';
-import { MemoryUnitOfWork } from '../../infrastructure/adapters/memory.unit-of-work.js';
 import { AccountingModule } from '../accounting/index.js';
-import { MERCHANT_WEBHOOK } from './merchant-webhook.interface.js';
-import { MerchantWebhookSender } from './merchant-webhook.sender.js';
-import { MerchantsController } from './merchants.controller.js';
-import { readDemoMerchant } from './merchants.demo.js';
-import { MerchantsJobs } from './merchants.jobs.js';
-import { MerchantsRepository } from './merchants.repository.js';
+import { MerchantsController } from './adapters/http/merchants.controller.js';
+import { MerchantsJobs } from './adapters/jobs/merchants.jobs.js';
+import { readDemoMerchant } from './adapters/memory/demo-merchant.js';
+import { MerchantMemoryRepository } from './adapters/memory/merchant-memory.repository.js';
+import { NoticeMemoryRepository } from './adapters/memory/notice-memory.repository.js';
+import { OrderMemoryRepository } from './adapters/memory/order-memory.repository.js';
+import { MerchantWebhookSender } from './adapters/webhook/merchant-webhook.sender.js';
+import { MERCHANT_REPOSITORY } from './contracts/merchant-repository.interface.js';
+import { MERCHANT_WEBHOOK } from './contracts/merchant-webhook.interface.js';
+import { NOTICE_REPOSITORY } from './contracts/notice-repository.interface.js';
+import { ORDER_REPOSITORY } from './contracts/order-repository.interface.js';
 import { MerchantsService } from './merchants.service.js';
 
 @Module({
@@ -15,13 +19,13 @@ import { MerchantsService } from './merchants.service.js';
   providers: [
     MerchantsService,
     MerchantsJobs,
-    { provide: MERCHANT_WEBHOOK, useClass: MerchantWebhookSender },
     {
-      provide: MerchantsRepository,
-      useFactory: (unitOfWork: MemoryUnitOfWork) =>
-        new MerchantsRepository(unitOfWork, readDemoMerchant()),
-      inject: [MemoryUnitOfWork],
+      provide: MERCHANT_REPOSITORY,
+      useFactory: () => new MerchantMemoryRepository(readDemoMerchant()),
     },
+    { provide: ORDER_REPOSITORY, useClass: OrderMemoryRepository },
+    { provide: NOTICE_REPOSITORY, useClass: NoticeMemoryRepository },
+    { provide: MERCHANT_WEBHOOK, useClass: MerchantWebhookSender },
   ],
   exports: [MerchantsService],
 })

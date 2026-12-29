@@ -2,8 +2,8 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
-import { AppModule } from '../../app.module.js';
-import { MerchantsService } from './merchants.service.js';
+import { AppModule } from '../../../../app.module.js';
+import { MerchantsService } from '../../merchants.service.js';
 
 const order = {
   merchantOrderId: 'A-1',

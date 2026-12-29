@@ -51,6 +51,11 @@ describe('Arquitectura', () => {
     ],
     ['adaptador usa cualquier paquete', listener, 'stripe'],
     [
+      'adaptador usa el servicio de su módulo',
+      'modules/merchants/adapters/http/merchants.controller.ts',
+      '../../merchants.service.js',
+    ],
+    [
       'caso de uso usa un contrato común',
       charge,
       '../../../../infrastructure/contracts/clock.interface.js',

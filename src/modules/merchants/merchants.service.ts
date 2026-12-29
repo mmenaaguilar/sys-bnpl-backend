@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { businessRules } from '../../config/business-rules.js';
 import { environment } from '../../config/environment.js';
@@ -14,50 +14,57 @@ import {
   UNIT_OF_WORK,
   type UnitOfWork,
 } from '../../infrastructure/contracts/unit-of-work.interface.js';
-import type { Money } from '../../kernel/money/money.js';
-import { AccountingService } from '../accounting/index.js';
+import { AccountingService, type JournalLine } from '../accounting/index.js';
+import {
+  MERCHANT_REPOSITORY,
+  type MerchantRepository,
+} from './contracts/merchant-repository.interface.js';
 import {
   MERCHANT_WEBHOOK,
   type MerchantWebhook,
-} from './merchant-webhook.interface.js';
+} from './contracts/merchant-webhook.interface.js';
 import {
-  InvalidOrderError,
-  InvalidOrderStateError,
+  NOTICE_REPOSITORY,
+  type NoticeRepository,
+} from './contracts/notice-repository.interface.js';
+import {
+  ORDER_REPOSITORY,
+  type OrderRepository,
+} from './contracts/order-repository.interface.js';
+import type { Merchant } from './domain/merchant/merchant.model.js';
+import type { NoticeType } from './domain/notice/notice.model.js';
+import { Notice } from './domain/notice/notice.js';
+import {
   OrderAlreadyRegisteredError,
   OrderNotFoundError,
-} from './merchants.errors.js';
+} from './domain/order/order.errors.js';
 import type {
-  Merchant,
-  MerchantNotice,
   NewOrder,
-  Order,
-  OrderStatus,
   OrderSummary,
   Settlement,
-} from './merchants.model.js';
-import { MerchantsRepository } from './merchants.repository.js';
+} from './domain/order/order.model.js';
+import { Order } from './domain/order/order.js';
 
 const { commissionPercent, maxNoticeFailures } = businessRules.merchant;
-const MAX_RETRY_MINUTES = 60;
-
-export const hashKey = (key: string): string =>
-  createHash('sha256').update(key).digest('hex');
 
 /** Tiendas afiliadas: sus pedidos, lo que se les paga y los avisos. */
 @Injectable()
 export class MerchantsService {
   constructor(
-    private readonly repository: MerchantsRepository,
-    private readonly accounting: AccountingService,
+    @Inject(MERCHANT_REPOSITORY)
+    private readonly merchants: MerchantRepository,
+    @Inject(ORDER_REPOSITORY) private readonly orders: OrderRepository,
+    @Inject(NOTICE_REPOSITORY) private readonly notices: NoticeRepository,
     @Inject(MERCHANT_WEBHOOK) private readonly webhook: MerchantWebhook,
+    private readonly accounting: AccountingService,
     @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
     @Inject(NOTIFIER) private readonly notifier: Notifier,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
   /** Identifica a una tienda por su clave secreta. */
-  async authenticate(key: string): Promise<Merchant | undefined> {
-    return this.repository.findMerchantByKeyHash(hashKey(key));
+  authenticate(key: string): Promise<Merchant | undefined> {
+    return this.merchants.findByKey(key);
   }
 
   /** Repetir el mismo pedido devuelve el mismo enlace. */
@@ -65,50 +72,47 @@ export class MerchantsService {
     merchant: Merchant,
     input: NewOrder,
   ): Promise<{ readonly orderId: string; readonly checkoutUrl: string }> {
-    this.validate(merchant, input);
-    const order = await this.unitOfWork.run(async () => {
-      const existing = await this.repository.findMerchantOrder(
+    const order = Order.register(input, merchant, {
+      id: randomUUID(),
+      commissionPercent,
+      createdAt: this.clock.now(),
+    });
+    const { id } = await this.unitOfWork.run(async () => {
+      const existing = await this.orders.findByMerchantOrder(
         merchant.id,
         input.merchantOrderId,
       );
-      if (existing) {
-        if (!isSameOrder(existing, input)) {
-          throw new OrderAlreadyRegisteredError(input.merchantOrderId);
-        }
-        return existing;
+      if (!existing) {
+        await this.orders.save(order);
+        return order;
       }
-      const created: Order = {
-        ...input,
-        id: randomUUID(),
-        merchantId: merchant.id,
-        status: 'pending',
-        commissionPercent,
-        createdAt: this.clock.now(),
-      };
-      await this.repository.saveOrder(created);
-      return created;
+      if (!existing.hasSameDetails(input)) {
+        throw new OrderAlreadyRegisteredError(input.merchantOrderId);
+      }
+      return existing;
     });
     return {
-      orderId: order.id,
-      checkoutUrl: `${environment.frontUrl}/checkout/${order.id}`,
+      orderId: id,
+      checkoutUrl: `${environment.frontUrl}/checkout/${id}`,
     };
   }
 
   async getOrder(orderId: string): Promise<OrderSummary | undefined> {
-    const order = await this.repository.findOrder(orderId);
-    const merchant =
-      order && (await this.repository.findMerchant(order.merchantId));
-    if (!order || !merchant) return undefined;
-    const { id, merchantId, amount, description, status } = order;
-    return {
-      id,
-      merchantId,
-      merchantName: merchant.name,
-      amount,
-      description,
-      status,
-      returnUrl: status === 'approved' ? order.successUrl : order.cancelUrl,
-    };
+    const order = await this.orders.findById(orderId);
+    if (!order) return undefined;
+    const { id, merchantId, amount, description, status } = order.toData();
+    const merchant = await this.merchants.findById(merchantId);
+    return (
+      merchant && {
+        id,
+        merchantId,
+        merchantName: merchant.name,
+        amount,
+        description,
+        status,
+        returnUrl: order.returnUrl,
+      }
+    );
   }
 
   /**
@@ -116,50 +120,37 @@ export class MerchantsService {
    * el aviso. Se une a la unidad de trabajo de quien lo llama.
    */
   async settleMerchant(orderId: string): Promise<void> {
-    await this.changeOrder(orderId, 'pending', 'approved', async (order) => {
-      const { amount } = order;
-      const { commission, net } = await this.saveSettlement(order, 'payment');
-      const references = accountingReferences(orderId);
-      await this.accounting.record({
-        concept: 'Venta en cuotas',
-        reference: references.sale,
-        lines: [
-          { account: 'installments-receivable', side: 'debit', amount },
-          { account: 'merchants-payable', side: 'credit', amount: net },
-          ...(commission.isZero()
-            ? []
-            : [
-                {
-                  account: 'commission-income',
-                  side: 'credit',
-                  amount: commission,
-                } as const,
-              ]),
-        ],
-      });
-      await this.accounting.record({
-        concept: 'Pago a la tienda',
-        reference: references.payment,
-        lines: [
-          { account: 'merchants-payable', side: 'debit', amount: net },
-          { account: 'cash', side: 'credit', amount: net },
-        ],
-      });
+    await this.unitOfWork.run(async () => {
+      const order = await this.findOrder(orderId);
+      if (!order.approve()) return;
+      await this.orders.save(order);
+      await this.orders.addSettlement(
+        order.settle(randomUUID(), 'payment', this.clock.now()),
+      );
+      await this.recordSale(order);
       await this.addNotice(order, 'order.approved');
     });
   }
 
   /** Anula un pedido que no llegó a aprobarse y deja listo el aviso. */
   async cancelOrder(orderId: string): Promise<void> {
-    await this.changeOrder(orderId, 'pending', 'cancelled', (order) =>
-      this.addNotice(order, 'order.cancelled'),
-    );
+    await this.unitOfWork.run(async () => {
+      const order = await this.findOrder(orderId);
+      if (!order.cancel()) return;
+      await this.orders.save(order);
+      await this.addNotice(order, 'order.cancelled');
+    });
   }
 
   /** La tienda devuelve lo que recibió y se le devuelve la comisión. */
   async returnOrder(orderId: string): Promise<void> {
-    await this.changeOrder(orderId, 'approved', 'returned', async (order) => {
-      await this.saveSettlement(order, 'return');
+    await this.unitOfWork.run(async () => {
+      const order = await this.findOrder(orderId);
+      if (!order.returnPurchase()) return;
+      await this.orders.save(order);
+      await this.orders.addSettlement(
+        order.settle(randomUUID(), 'return', this.clock.now()),
+      );
       const references = accountingReferences(orderId);
       await this.accounting.reverse(references.sale);
       await this.accounting.reverse(references.payment);
@@ -168,134 +159,84 @@ export class MerchantsService {
 
   /** Envía los avisos que ya toca enviar. Un fallo se reintenta más tarde. */
   async sendPendingNotices(): Promise<void> {
-    for (const notice of await this.repository.findPendingNotices()) {
-      const isDue =
-        notice.failures < maxNoticeFailures &&
-        this.clock.now() >= notice.nextAttemptAt;
-      const merchant =
-        isDue && (await this.repository.findMerchant(notice.merchantId));
+    for (const notice of await this.notices.findUndelivered()) {
+      if (!notice.isDue(this.clock.now(), maxNoticeFailures)) continue;
+      const merchant = await this.merchants.findById(notice.merchantId);
       if (merchant) await this.sendNotice(merchant, notice);
     }
   }
 
-  async getSettlements(merchantId: string): Promise<Settlement[]> {
-    return this.repository.findSettlements(merchantId);
+  getSettlements(merchantId: string): Promise<Settlement[]> {
+    return this.orders.findSettlements(merchantId);
   }
 
-  private async sendNotice(
-    merchant: Merchant,
-    notice: MerchantNotice,
-  ): Promise<void> {
+  private async sendNotice(merchant: Merchant, notice: Notice): Promise<void> {
     const isDelivered = await this.webhook.send(
       merchant,
-      notice,
+      notice.toData(),
       this.clock.now(),
     );
-    const now = this.clock.now();
-    if (isDelivered) {
-      await this.repository.saveNotice({ ...notice, deliveredAt: now });
-      return;
-    }
-    const failures = notice.failures + 1;
-    const delay = Math.min(2 ** notice.failures, MAX_RETRY_MINUTES);
-    await this.repository.saveNotice({
-      ...notice,
-      failures,
-      nextAttemptAt: new Date(now.getTime() + delay * 60_000),
-    });
-    if (failures === maxNoticeFailures) {
+    if (isDelivered) notice.markDelivered(this.clock.now());
+    else notice.markFailed(this.clock.now());
+    await this.notices.save(notice);
+
+    const { failures, merchantOrderId } = notice.toData();
+    if (!isDelivered && failures === maxNoticeFailures) {
       await this.notifier.notify({
         recipientId: 'admin',
         subject: 'Tienda sin respuesta',
-        message: `${merchant.name} no recibió el aviso del pedido ${notice.merchantOrderId}.`,
+        message: `${merchant.name} no recibió el aviso del pedido ${merchantOrderId}.`,
       });
     }
   }
 
-  /** Repetir un cambio ya hecho no tiene efecto. */
-  private async changeOrder(
-    orderId: string,
-    from: OrderStatus,
-    to: OrderStatus,
-    apply: (order: Order) => Promise<void>,
-  ): Promise<void> {
-    await this.unitOfWork.run(async () => {
-      const order = await this.repository.findOrder(orderId);
-      if (!order) throw new OrderNotFoundError();
-      if (order.status === to) return;
-      if (order.status !== from) throw new InvalidOrderStateError();
-      await this.repository.saveOrder({ ...order, status: to });
-      await apply(order);
+  private async findOrder(orderId: string): Promise<Order> {
+    const order = await this.orders.findById(orderId);
+    if (!order) throw new OrderNotFoundError();
+    return order;
+  }
+
+  private async recordSale(order: Order): Promise<void> {
+    const { commission, net } = order;
+    const { amount } = order.toData();
+    const references = accountingReferences(order.id);
+    const commissionLines: JournalLine[] = commission.isZero()
+      ? []
+      : [{ account: 'commission-income', side: 'credit', amount: commission }];
+    await this.accounting.record({
+      concept: 'Venta en cuotas',
+      reference: references.sale,
+      lines: [
+        { account: 'installments-receivable', side: 'debit', amount },
+        { account: 'merchants-payable', side: 'credit', amount: net },
+        ...commissionLines,
+      ],
+    });
+    await this.accounting.record({
+      concept: 'Pago a la tienda',
+      reference: references.payment,
+      lines: [
+        { account: 'merchants-payable', side: 'debit', amount: net },
+        { account: 'cash', side: 'credit', amount: net },
+      ],
     });
   }
 
-  private async saveSettlement(
-    order: Order,
-    type: Settlement['type'],
-  ): Promise<{ readonly commission: Money; readonly net: Money }> {
-    const { amount, merchantId, merchantOrderId } = order;
-    const commission = amount.percentage(order.commissionPercent);
-    const net = amount.subtract(commission);
-    await this.repository.saveSettlement({
-      id: randomUUID(),
-      merchantId,
-      orderId: order.id,
-      merchantOrderId,
-      type,
-      amount,
-      commission,
-      net,
-      date: this.clock.now(),
-    });
-    return { commission, net };
-  }
-
-  private async addNotice(
-    { id, merchantId, merchantOrderId }: Order,
-    type: MerchantNotice['type'],
-  ): Promise<void> {
-    const now = this.clock.now();
-    await this.repository.saveNotice({
-      id: randomUUID(),
-      merchantId,
-      orderId: id,
-      merchantOrderId,
-      type,
-      createdAt: now,
-      failures: 0,
-      nextAttemptAt: now,
-    });
-  }
-
-  private validate(merchant: Merchant, order: NewOrder): void {
-    if (!order.merchantOrderId.trim() || !order.description.trim()) {
-      throw new InvalidOrderError('El pedido necesita número y descripción.');
-    }
-    if (order.amount.isZero() || order.amount.currency !== 'PEN') {
-      throw new InvalidOrderError(
-        'El monto debe ser en soles y mayor que cero.',
-      );
-    }
-    for (const url of [order.successUrl, order.cancelUrl]) {
-      const origin = URL.canParse(url) ? new URL(url).origin : undefined;
-      if (!origin || !merchant.returnOrigins.includes(origin)) {
-        throw new InvalidOrderError(
-          'La dirección de retorno no pertenece a un dominio registrado.',
-        );
-      }
-    }
+  private async addNotice(order: Order, type: NoticeType): Promise<void> {
+    const { id, merchantId, merchantOrderId } = order.toData();
+    await this.notices.save(
+      Notice.create({
+        id: randomUUID(),
+        merchantId,
+        orderId: id,
+        merchantOrderId,
+        type,
+        createdAt: this.clock.now(),
+      }),
+    );
   }
 }
 
 function accountingReferences(orderId: string) {
   return { sale: `sale:${orderId}`, payment: `merchant-paid:${orderId}` };
-}
-
-function isSameOrder(order: Order, input: NewOrder): boolean {
-  return (
-    order.amount.equals(input.amount) &&
-    order.description === input.description &&
-    order.successUrl === input.successUrl &&
-    order.cancelUrl === input.cancelUrl
-  );
 }

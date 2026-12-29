@@ -8,8 +8,8 @@ description: Crea un módulo de negocio de sys-bnpl en src/modules con sus carpe
 1. Lee en `../plan.md` la estructura (sección 3), las entidades (4) y los casos de uso (5) del módulo. Si el plan no cubre algo, pregunta antes de inventarlo.
 2. Elige la forma que indica el plan:
    - `payments` y `credits`: `domain`, `use-cases`, `contracts` y `adapters`.
-   - `risk` y `accounting`: `domain`, `contracts`, `adapters` y un `<module>.service.ts` que ofrece las operaciones.
-   - `merchants`: archivos en la raíz del módulo. `auth`: igual, más `contracts` y `adapters`.
+   - `risk`, `accounting` y `merchants`: `domain`, `contracts`, `adapters` y un `<module>.service.ts` que ofrece las operaciones.
+   - `auth`: `contracts`, `adapters` y `auth.service.ts`; agrega `domain` si aparece una regla.
 3. Construye de adentro hacia afuera: entidad con su prueba, contratos, casos de uso o servicio, adaptadores y, al final, `<module>.module.ts` e `index.ts`.
 4. Impórtalo en `src/app.module.ts` desde `./modules/<module>/index.js`.
 5. Ejecuta `npm run typecheck` y `npm test`.

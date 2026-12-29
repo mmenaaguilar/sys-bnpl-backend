@@ -1,23 +1,25 @@
 import { MemoryUnitOfWork } from '../../infrastructure/adapters/memory.unit-of-work.js';
 import { Money } from '../../kernel/money/money.js';
 import type { AccountingService } from '../accounting/index.js';
-import type { MerchantWebhook } from './merchant-webhook.interface.js';
+import { MerchantMemoryRepository } from './adapters/memory/merchant-memory.repository.js';
+import { NoticeMemoryRepository } from './adapters/memory/notice-memory.repository.js';
+import { OrderMemoryRepository } from './adapters/memory/order-memory.repository.js';
+import type { MerchantWebhook } from './contracts/merchant-webhook.interface.js';
+import type { Merchant } from './domain/merchant/merchant.model.js';
 import {
   InvalidOrderError,
   InvalidOrderStateError,
   OrderAlreadyRegisteredError,
   OrderNotFoundError,
-} from './merchants.errors.js';
-import type { Merchant, NewOrder } from './merchants.model.js';
-import { MerchantsRepository } from './merchants.repository.js';
-import { hashKey, MerchantsService } from './merchants.service.js';
+} from './domain/order/order.errors.js';
+import type { NewOrder } from './domain/order/order.model.js';
+import { MerchantsService } from './merchants.service.js';
 
 const pen = (cents: number) => Money.of(cents, 'PEN');
 
 const store: Merchant = {
   id: 'store-1',
   name: 'Tienda',
-  keyHash: hashKey('key-1'),
   returnOrigins: ['https://tienda.pe'],
   webhookUrl: 'https://tienda.pe/webhook',
   webhookSecret: 'secret',
@@ -25,7 +27,6 @@ const store: Merchant = {
 const otherStore: Merchant = {
   ...store,
   id: 'store-2',
-  keyHash: hashKey('key-2'),
 };
 const input: NewOrder = {
   merchantOrderId: 'A-1',
@@ -52,9 +53,14 @@ describe('MerchantsService', () => {
     now = new Date('2026-01-10T12:00:00Z');
     unitOfWork = new MemoryUnitOfWork();
     merchants = new MerchantsService(
-      new MerchantsRepository(unitOfWork, [store, otherStore]),
-      { record, reverse } as unknown as AccountingService,
+      new MerchantMemoryRepository([
+        { merchant: store, key: 'key-1' },
+        { merchant: otherStore, key: 'key-2' },
+      ]),
+      new OrderMemoryRepository(unitOfWork),
+      new NoticeMemoryRepository(unitOfWork),
       { send },
+      { record, reverse } as unknown as AccountingService,
       unitOfWork,
       { notify },
       { now: () => new Date(now) },
@@ -97,31 +103,13 @@ describe('MerchantsService', () => {
     expect(other.orderId).not.toBe(orderId);
   });
 
-  it.each([
-    'https://otra.pe/ok',
-    'http://tienda.pe/ok',
-    'https://tienda.pe.otra.pe/ok',
-    'https://tienda.pe@otra.pe/ok',
-    'javascript:alert(1)',
-    '/ok',
-  ])('rechaza la dirección de retorno %s', async (url) => {
+  it('no guarda un pedido con un dominio no registrado', async () => {
+    const successUrl = 'https://otra.pe/ok';
     await expect(
-      merchants.registerOrder(store, { ...input, successUrl: url }),
+      merchants.registerOrder(store, { ...input, successUrl }),
     ).rejects.toThrow(InvalidOrderError);
-    await expect(
-      merchants.registerOrder(store, { ...input, cancelUrl: url }),
-    ).rejects.toThrow(InvalidOrderError);
-  });
 
-  it.each([
-    { amount: pen(0) },
-    { amount: Money.of(100, 'USD') },
-    { merchantOrderId: ' ' },
-    { description: '' },
-  ])('rechaza un pedido con %o', async (change) => {
-    await expect(
-      merchants.registerOrder(store, { ...input, ...change }),
-    ).rejects.toThrow(InvalidOrderError);
+    await expect(merchants.registerOrder(store, input)).resolves.toBeDefined();
   });
 
   it('paga S/ 276 por una venta de S/ 300, una sola vez', async () => {

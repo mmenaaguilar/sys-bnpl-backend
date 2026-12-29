@@ -6,10 +6,11 @@ import {
   MerchantWebhookSender,
   SIGNATURE_HEADER,
 } from './merchant-webhook.sender.js';
-import type { Merchant, MerchantNotice } from './merchants.model.js';
+import type { Merchant } from '../../domain/merchant/merchant.model.js';
+import type { NoticeData } from '../../domain/notice/notice.model.js';
 
 const now = new Date('2026-01-10T12:00:00Z');
-const notice: MerchantNotice = {
+const notice: NoticeData = {
   id: 'notice-1',
   merchantId: 'store-1',
   orderId: 'order-1',
@@ -45,7 +46,6 @@ describe('MerchantWebhookSender', () => {
     merchant = {
       id: 'store-1',
       name: 'Tienda',
-      keyHash: '',
       returnOrigins: [],
       webhookUrl: `http://127.0.0.1:${port}/webhook`,
       webhookSecret: 'secret',

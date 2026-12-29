@@ -1,16 +1,4 @@
-import type { Money } from '../../kernel/money/money.js';
-
-export interface Merchant {
-  readonly id: string;
-  readonly name: string;
-  /** Hash de la clave secreta: la clave original no se guarda. */
-  readonly keyHash: string;
-  /** Orígenes a los que se puede devolver al cliente, como `https://tienda.pe`. */
-  readonly returnOrigins: readonly string[];
-  readonly webhookUrl: string;
-  /** Firma los avisos que se envían a la tienda. */
-  readonly webhookSecret: string;
-}
+import type { Money } from '../../../../kernel/money/money.js';
 
 export type OrderStatus = 'pending' | 'approved' | 'cancelled' | 'returned';
 
@@ -23,7 +11,7 @@ export interface NewOrder {
   readonly cancelUrl: string;
 }
 
-export interface Order extends NewOrder {
+export interface OrderData extends NewOrder {
   readonly id: string;
   readonly merchantId: string;
   readonly status: OrderStatus;
@@ -55,17 +43,4 @@ export interface Settlement {
   readonly commission: Money;
   readonly net: Money;
   readonly date: Date;
-}
-
-/** Aviso pendiente o entregado sobre un pedido. */
-export interface MerchantNotice {
-  readonly id: string;
-  readonly merchantId: string;
-  readonly orderId: string;
-  readonly merchantOrderId: string;
-  readonly type: 'order.approved' | 'order.cancelled';
-  readonly createdAt: Date;
-  readonly failures: number;
-  readonly nextAttemptAt: Date;
-  readonly deliveredAt?: Date;
 }

@@ -24,7 +24,7 @@ const ALLOWED_LAYERS: Record<Layer, readonly Layer[]> = {
   domain: ['domain'],
   contracts: ['domain', 'contracts'],
   'use-cases': ['domain', 'contracts', 'use-cases'],
-  adapters: ['domain', 'contracts', 'use-cases', 'adapters'],
+  adapters: ['domain', 'contracts', 'use-cases', 'service', 'adapters'],
   service: ['domain', 'contracts', 'service', 'root'],
   root: [...LAYERS, 'service', 'root'],
 };

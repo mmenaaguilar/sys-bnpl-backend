@@ -13,12 +13,12 @@ import {
 import {
   AllowRoles,
   Public,
-} from '../../infrastructure/auth/access.decorators.js';
-import type { AuthenticatedUser } from '../../infrastructure/auth/authenticated-user.js';
-import { CurrentUser } from '../../infrastructure/auth/current-user.decorator.js';
-import { Money } from '../../kernel/money/money.js';
-import type { NewOrder } from './merchants.model.js';
-import { MerchantsService } from './merchants.service.js';
+} from '../../../../infrastructure/auth/access.decorators.js';
+import type { AuthenticatedUser } from '../../../../infrastructure/auth/authenticated-user.js';
+import { CurrentUser } from '../../../../infrastructure/auth/current-user.decorator.js';
+import { Money } from '../../../../kernel/money/money.js';
+import type { NewOrder } from '../../domain/order/order.model.js';
+import { MerchantsService } from '../../merchants.service.js';
 
 const MAX_TEXT_LENGTH = 500;
 

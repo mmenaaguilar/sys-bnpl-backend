@@ -1,7 +1,8 @@
 import { createHmac } from 'node:crypto';
 import { Injectable, Logger } from '@nestjs/common';
-import type { MerchantWebhook } from './merchant-webhook.interface.js';
-import type { Merchant, MerchantNotice } from './merchants.model.js';
+import type { MerchantWebhook } from '../../contracts/merchant-webhook.interface.js';
+import type { Merchant } from '../../domain/merchant/merchant.model.js';
+import type { NoticeData } from '../../domain/notice/notice.model.js';
 
 export const SIGNATURE_HEADER = 'x-sys-bnpl-signature';
 
@@ -17,7 +18,7 @@ export class MerchantWebhookSender implements MerchantWebhook {
 
   async send(
     merchant: Merchant,
-    notice: MerchantNotice,
+    notice: NoticeData,
     now: Date,
   ): Promise<boolean> {
     const body = JSON.stringify({
