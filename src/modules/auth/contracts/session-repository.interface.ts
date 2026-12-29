@@ -1,0 +1,9 @@
+import type { Session } from '../domain/session/session.model.js';
+
+export const SESSION_REPOSITORY = Symbol('SessionRepository');
+
+export interface SessionRepository {
+  add(session: Session): Promise<void>;
+  find(tokenHash: string): Promise<Session | undefined>;
+  delete(tokenHash: string): Promise<void>;
+}

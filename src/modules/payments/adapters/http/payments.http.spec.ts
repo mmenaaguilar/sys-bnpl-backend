@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
+import { allowUserHeaders } from '../../../../../test/header.authenticator.js';
 import { chargeInput } from '../../../../../test/payments.fixture.js';
 import { AppModule } from '../../../../app.module.js';
 import { StartCharge } from '../../use-cases/start-charge/start-charge.js';
@@ -19,6 +20,7 @@ describe('Rutas de payments', () => {
     app = module.createNestApplication<INestApplication<App>>({
       rawBody: true,
     });
+    allowUserHeaders(app);
     await app.init();
     server = app.getHttpServer();
 

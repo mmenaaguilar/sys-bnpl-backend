@@ -51,6 +51,18 @@ export const businessRules = {
     /** Fallos de un aviso a la tienda antes de alertar al administrador. */
     maxNoticeFailures: 10,
   },
+  access: {
+    loginCode: {
+      validMinutes: 10,
+      /** Intentos permitidos con el mismo código. */
+      maxAttempts: 5,
+      /** Códigos que se envían a un correo dentro de la ventana. */
+      maxSends: 3,
+      sendWindowMinutes: 15,
+    },
+    /** Duración de la sesión según quién entra. */
+    sessionHours: { customer: 30 * 24, admin: 8 },
+  },
   payment: {
     attemptWindowMinutes: 10,
     /** Segundos entre dos consultas a la pasarela pedidas por el cliente. */
