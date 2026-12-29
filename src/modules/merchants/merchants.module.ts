@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AccountingModule } from '../accounting/index.js';
 import { MerchantKeyAuthenticator } from './adapters/http/merchant-key.authenticator.js';
+import { MerchantsListener } from './adapters/events/merchants.listener.js';
 import { MerchantsController } from './adapters/http/merchants.controller.js';
 import { MerchantsJobs } from './adapters/jobs/merchants.jobs.js';
 import { readDemoMerchants } from './adapters/memory/demo-merchants.js';
@@ -21,6 +22,7 @@ import { MerchantsService } from './merchants.service.js';
     MerchantsService,
     MerchantsJobs,
     MerchantKeyAuthenticator,
+    MerchantsListener,
     {
       provide: MERCHANT_REPOSITORY,
       useFactory: () => new MerchantMemoryRepository(readDemoMerchants()),
