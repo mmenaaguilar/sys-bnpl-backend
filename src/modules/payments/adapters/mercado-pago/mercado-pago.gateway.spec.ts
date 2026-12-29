@@ -89,6 +89,22 @@ describe('MercadoPagoGateway', () => {
     ).toEqual({ status: expected });
   });
 
+  it('sin el código busca el cobro, pero no confía en ese estado', async () => {
+    const id = await createOrder();
+    app.pay(id);
+    app.respondWith(({ url }) =>
+      url.searchParams.has('external_reference')
+        ? Response.json({
+            data: [{ id, status: 'created', external_reference: 'attempt-1' }],
+          })
+        : undefined,
+    );
+
+    expect(
+      await app.gateway.findCharge({ attemptId: 'attempt-1' }),
+    ).toMatchObject({ status: 'approved', amount });
+  });
+
   it('explica por qué se rechazó el pago', async () => {
     const gatewayCode = await createOrder();
     app.update(gatewayCode, {

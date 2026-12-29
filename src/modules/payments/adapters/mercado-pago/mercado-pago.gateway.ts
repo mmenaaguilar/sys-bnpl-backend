@@ -213,6 +213,7 @@ export class MercadoPagoGateway implements PaymentGateway {
     };
   }
 
+  /** La búsqueda se actualiza con retraso: solo sirve para hallar el código. */
   private async findOrder({
     attemptId,
     gatewayCode,
@@ -235,7 +236,7 @@ export class MercadoPagoGateway implements PaymentGateway {
       ({ external_reference }) => external_reference === attemptId,
     );
     return order
-      ? { status: 'ok', data: order }
+      ? this.client.get(this.path(order.id))
       : { status: 'error', code: 404 };
   }
 
