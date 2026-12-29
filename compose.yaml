@@ -1,0 +1,27 @@
+# Solo para desarrollo: docker compose up --build --watch
+services:
+  backend:
+    build:
+      context: .
+      target: development
+    init: true
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+    ports:
+      # Solo accesible desde esta computadora: el acceso aún es provisional.
+      - '127.0.0.1:${PORT:-3000}:3000'
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    develop:
+      # Copia los cambios al contenedor sin montar tus carpetas en él.
+      watch:
+        - action: sync
+          path: ./src
+          target: /app/src
+        - action: sync
+          path: ./test
+          target: /app/test
+        - action: rebuild
+          path: ./package-lock.json

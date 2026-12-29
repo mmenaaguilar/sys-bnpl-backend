@@ -30,5 +30,11 @@ Monolito modular. Cada módulo de `src/modules` se usa solo por su `index.ts` o 
 - Pruebas con Vitest (`vi.fn()`), junto al código como `*.spec.ts`.
 - Antes de cerrar una fase: `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test` y `npm run build`.
 
+## Dependencias
+- Solo npm; no mezclar con Yarn. Instala con `npm ci`.
+- Cada paquete nuevo debe justificarse y acordarse con el usuario. Antes de agregarlo, mira si Node o NestJS ya lo resuelven.
+- No quites `min-release-age` ni `ignore-scripts` de `.npmrc`. Una excepción por un parche urgente se consulta antes.
+- Tras cambiar dependencias: `npm audit` y `npm audit signatures`.
+
 ## Fases
 Una rama por fase, desde `main` actualizado. Solo se integra con las pruebas pasando y con la aprobación del usuario. Git es solo local por ahora.
