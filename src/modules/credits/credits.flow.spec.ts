@@ -75,12 +75,18 @@ describe('Recorrido de una compra en cuotas', () => {
     for (const number of [1, 2, 3, 4]) await t.payInstallment(creditId, number);
   };
 
-  it('cumplir una compra permite tener dos a la vez y S/ 500 en total', async () => {
-    const first = await t.requestCredit();
-    await payAll(first.creditId);
-    await t.requestCredit('ana', 300_00);
-    await expect(t.requestCredit('ana', 200_01)).rejects.toThrow('límite');
+  const profile = () => t.app.get(RiskService).getProfile('ana');
+
+  it('cumplir una compra permite tener dos a la vez con el mismo cupo', async () => {
+    await payAll((await t.requestCredit()).creditId);
+    expect(await profile()).toMatchObject({
+      points: 30,
+      maxActivePurchases: 2,
+      creditLimit: pen(300_00),
+    });
     await t.requestCredit('ana', 150_00);
+    await expect(t.requestCredit('ana', 150_01)).rejects.toThrow('límite');
+    await t.requestCredit('ana', 100_00);
 
     expect(await assess(50_00)).toMatchObject({
       reason: 'too-many-active-purchases',
@@ -88,39 +94,82 @@ describe('Recorrido de una compra en cuotas', () => {
     });
   });
 
-  it('cumplir tres compras sube el cupo a S/ 800', async () => {
-    for (let time = 0; time < 3; time++) {
-      await payAll((await t.requestCredit('ana', 100_00)).creditId);
+  it('pagar mucho en un día no sube el cupo; a los 60 días sube un nivel', async () => {
+    for (let time = 0; time < 4; time++) {
+      await payAll((await t.requestCredit()).creditId);
     }
+    expect(await profile()).toMatchObject({
+      points: 120,
+      creditLimit: pen(300_00),
+    });
 
-    expect((await assess(800_00)).approved).toBe(true);
-    expect((await assess(800_01)).approved).toBe(false);
+    t.advanceDays(60);
+    await t.requestCredit('ana', 400_00);
+    expect((await profile()).creditLimit).toEqual(pen(400_00));
   });
 
-  it('una compra con mora o menor de S/ 100 no sube el nivel', async () => {
-    await payAll((await t.requestCredit('ana', 99_99)).creditId);
-    expect(await assess()).toMatchObject({ availableLimit: pen(300_00) });
-
+  it('un atraso resta puntos una sola vez y esa compra no los da', async () => {
+    await payAll((await t.requestCredit()).creditId);
     const { creditId } = await t.requestCredit();
     await t.payInstallment(creditId, 1);
     t.advanceDays(16);
     await t.runJobs();
+    await t.runJobs();
     for (const number of [2, 3, 4]) await t.payInstallment(creditId, number);
+
     expect((await t.creditOf(creditId)).status).toBe('paid');
-    expect(await assess()).toMatchObject({
-      approved: true,
-      availableLimit: pen(300_00),
+    const { points, movements } = await profile();
+    expect(points).toBe(20);
+    expect(movements[0]).toMatchObject({
+      type: 'late',
+      purchaseId: creditId,
+      installment: 2,
+      points: -10,
     });
   });
 
-  it('devolver una compra cumplida quita el nivel ganado', async () => {
+  it('una pérdida deja al cliente sin puntos', async () => {
+    for (let time = 0; time < 3; time++) {
+      await payAll((await t.requestCredit()).creditId);
+    }
+    const { creditId } = await t.requestCredit();
+    await t.payInstallment(creditId, 1);
+    for (const days of [16, 15, 44]) {
+      t.advanceDays(days);
+      await t.runJobs();
+    }
+
+    expect((await t.creditOf(creditId)).status).toBe('written-off');
+    expect(await profile()).toMatchObject({
+      points: 0,
+      creditLimit: pen(300_00),
+      maxActivePurchases: 1,
+      restriction: 'blocked',
+    });
+  });
+
+  it('devolver una compra cumplida quita sus puntos una sola vez', async () => {
     const { orderId, creditId } = await t.requestCredit();
     await payAll(creditId);
-    expect(await assess()).toMatchObject({ availableLimit: pen(500_00) });
+    await payAll((await t.requestCredit('ana', 200_00)).creditId);
+    await requestReturn(orderId);
+    await requestReturn(orderId);
 
-    await requestReturn(orderId);
-    await requestReturn(orderId);
-    expect(await assess()).toMatchObject({ availableLimit: pen(300_00) });
+    expect((await profile()).points).toBe(20);
+  });
+
+  it('si falla el último pago no da puntos, y al recuperarlo sí', async () => {
+    const { creditId } = await t.requestCredit();
+    for (const number of [1, 2, 3]) await t.payInstallment(creditId, number);
+    vi.spyOn(t.app.get(AccountingService), 'record').mockRejectedValueOnce(
+      new Error('fallo'),
+    );
+    await t.payInstallment(creditId, 4);
+    expect((await profile()).points).toBe(0);
+
+    await t.runJobs();
+    expect((await t.creditOf(creditId)).status).toBe('paid');
+    expect((await profile()).points).toBe(30);
   });
 
   it('repetir la solicitud devuelve el mismo crédito', async () => {
