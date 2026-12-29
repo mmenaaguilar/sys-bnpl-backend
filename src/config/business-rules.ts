@@ -60,6 +60,11 @@ export const businessRules = {
       maxSends: 3,
       sendWindowMinutes: 15,
     },
+    password: { minLength: 12, maxLength: 128 },
+    /** Al superarlos, ese correo solo puede entrar con un código. */
+    passwordAttempts: { maxAttempts: 5, windowMinutes: 15 },
+    /** Minutos desde que entró en que puede cambiar su contraseña. */
+    passwordChangeMinutes: 15,
     /** Duración de la sesión según quién entra. */
     sessionHours: { customer: 30 * 24, admin: 8 },
   },

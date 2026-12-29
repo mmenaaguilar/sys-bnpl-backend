@@ -18,6 +18,18 @@ export const environment = {
       ? { apiKey, from: from || 'sys-bnpl <onboarding@resend.dev>' }
       : undefined;
   },
+  /** Inicio de sesión con Google, o `undefined` si no está configurado. */
+  get google() {
+    const { GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: clientSecret } =
+      process.env;
+    return clientId && clientSecret
+      ? {
+          clientId,
+          clientSecret,
+          redirectUri: `${environment.frontUrl}/api/auth/google/callback`,
+        }
+      : undefined;
+  },
   /** Claves de PayPal, o `undefined` si no está configurado. */
   get paypal() {
     const {

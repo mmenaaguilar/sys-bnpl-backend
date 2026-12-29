@@ -14,13 +14,22 @@ export interface NewAccount {
 
 export interface AccountData extends NewAccount {
   readonly profile?: Profile;
+  readonly passwordHash?: string;
+  /** Identificador de su cuenta de Google, si ya entró con ella. */
+  readonly googleSubject?: string;
 }
 
-/** Lo que se muestra de una cuenta. No incluye el DNI. */
+export interface PasswordRules {
+  readonly minLength: number;
+  readonly maxLength: number;
+}
+
+/** Lo que se muestra de una cuenta. No incluye el DNI ni el hash. */
 export interface AccountSummary {
   readonly id: string;
   readonly email: string;
   readonly name?: string;
   /** `newcomer` es un cliente que aún no completa sus datos. */
   readonly role: AccountRole | 'newcomer';
+  readonly hasPassword: boolean;
 }

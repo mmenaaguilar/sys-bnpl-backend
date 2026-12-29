@@ -4,6 +4,7 @@ import {
   Controller,
   Get,
   HttpCode,
+  Inject,
   NotFoundException,
   Post,
   Req,
@@ -18,17 +19,33 @@ import type { AuthenticatedUser } from '../../../../infrastructure/auth/authenti
 import { CurrentUser } from '../../../../infrastructure/auth/current-user.decorator.js';
 import { AuthService } from '../../auth.service.js';
 import {
+  IDENTITY_PROVIDER,
+  type IdentityProvider,
+} from '../../contracts/identity-provider.interface.js';
+import {
   assertOwnOrigin,
   readSessionCookie,
   SESSION_COOKIE,
   sessionCookieOptions,
+  setSessionCookie,
 } from './session-cookie.js';
 
 const MAX_TEXT_LENGTH = 300;
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    @Inject(IDENTITY_PROVIDER)
+    private readonly google: IdentityProvider | null,
+  ) {}
+
+  /** Formas de entrar que están activas. */
+  @Public()
+  @Get('methods')
+  getMethods(): string[] {
+    return ['code', 'password', ...(this.google ? ['google'] : [])];
+  }
 
   @Public()
   @Post('code')
@@ -37,6 +54,7 @@ export class AuthController {
     await this.auth.requestCode(readText(body, 'email'));
   }
 
+  /** Con `code` o con `password`. */
   @Public()
   @Post('session')
   @HttpCode(200)
@@ -46,15 +64,16 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response,
   ) {
     assertOwnOrigin(request);
-    const { token, expiresAt, account } = await this.auth.signInWithCode(
-      readText(body, 'email'),
-      readText(body, 'code').replace(/\s/g, ''),
-    );
-    response.cookie(SESSION_COOKIE, token, {
-      ...sessionCookieOptions(),
-      expires: expiresAt,
-    });
-    return account;
+    const email = readText(body, 'email');
+    const isPassword = body !== null && Object.hasOwn(Object(body), 'password');
+    const signIn = isPassword
+      ? await this.auth.signInWithPassword(email, readText(body, 'password'))
+      : await this.auth.signInWithCode(
+          email,
+          readText(body, 'code').replace(/\s/g, ''),
+        );
+    setSessionCookie(response, signIn);
+    return signIn.account;
   }
 
   @AllowRoles('newcomer', 'customer', 'admin')
@@ -76,6 +95,16 @@ export class AuthController {
       name: readText(body, 'name'),
       dni: readText(body, 'dni'),
     });
+  }
+
+  @AllowRoles('customer', 'admin')
+  @Post('password')
+  @HttpCode(200)
+  changePassword(@Req() request: Request, @Body() body: unknown) {
+    return this.auth.changePassword(
+      readSessionCookie(request) ?? '',
+      readText(body, 'password'),
+    );
   }
 
   /** También sirve si la sesión ya venció. */

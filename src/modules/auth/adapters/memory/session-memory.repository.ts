@@ -24,4 +24,12 @@ export class SessionMemoryRepository implements SessionRepository {
     this.unitOfWork.onRollback(() => this.sessions.set(tokenHash, previous));
     this.sessions.delete(tokenHash);
   }
+
+  async deleteOthers(accountId: string, keptTokenHash: string): Promise<void> {
+    const others = [...this.sessions.values()].filter(
+      (session) =>
+        session.accountId === accountId && session.tokenHash !== keptTokenHash,
+    );
+    for (const { tokenHash } of others) await this.delete(tokenHash);
+  }
 }

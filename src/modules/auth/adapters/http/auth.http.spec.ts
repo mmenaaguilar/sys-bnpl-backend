@@ -187,6 +187,90 @@ describe('Rutas de auth', () => {
     await from('http://localhost:4200').expect(200);
   });
 
+  describe('contraseña', () => {
+    const password = 'cuatro llamas corren';
+    const signInWith = (value: string, email = EMAIL) =>
+      post('/auth/session', { email, password: value });
+    const createCustomer = async () => {
+      const session = await signIn();
+      await post('/auth/profile', profile, session.cookie).expect(200);
+      return session.cookie;
+    };
+    const createPassword = async () => {
+      const cookie = await createCustomer();
+      const { body } = await post('/auth/password', { password }, cookie);
+      expect(body.hasPassword).toBe(true);
+      return cookie;
+    };
+
+    it('después de crearla sirve para entrar a la misma cuenta', async () => {
+      const cookie = await createPassword();
+      const { body } = await signInWith(password).expect(200);
+
+      expect(body.id).toBe((await get('/auth/me', cookie)).body.id);
+      expect(JSON.stringify(body)).not.toMatch(/hash"|dni/i);
+    });
+
+    it('responde igual a una clave equivocada y a un correo sin cuenta', async () => {
+      await createPassword();
+      const wrongKey = await signInWith('otra frase larga').expect(422);
+      const unknown = await signInWith(password, 'nadie@example.com');
+      const withoutPassword = await signInWith('', EMAIL);
+
+      expect(unknown.body).toEqual(wrongKey.body);
+      expect(withoutPassword.body).toEqual(wrongKey.body);
+    });
+
+    it('tras cinco fallos bloquea la contraseña, pero no el código', async () => {
+      await createPassword();
+      await Promise.all(
+        Array.from({ length: 5 }, () => signInWith('no es esta').expect(422)),
+      );
+
+      const { body } = await signInWith(password).expect(422);
+      expect(body.error).toBe('TooManyPasswordAttemptsError');
+      await signIn();
+      now = new Date(now.getTime() + 15 * 60_000);
+      await signInWith(password).expect(200);
+    });
+
+    it('cambiarla cierra las demás sesiones', async () => {
+      const old = await createPassword();
+      const { cookie } = await signIn();
+      await post(
+        '/auth/password',
+        { password: 'otra frase bien larga' },
+        cookie,
+      ).expect(200);
+
+      await get('/auth/me', old).expect(401);
+      await get('/auth/me', cookie).expect(200);
+      await signInWith(password).expect(422);
+      await signInWith('otra frase bien larga').expect(200);
+    });
+
+    it('solo se cambia poco después de entrar', async () => {
+      const cookie = await createCustomer();
+      now = new Date(now.getTime() + 15 * 60_000);
+
+      const { body } = await post(
+        '/auth/password',
+        { password },
+        cookie,
+      ).expect(422);
+      expect(body.error).toBe('RecentSignInRequiredError');
+    });
+
+    it('exige una cuenta completa y una contraseña segura', async () => {
+      const { cookie } = await signIn();
+      await post('/auth/password', { password }, cookie).expect(403);
+      await post('/auth/password', { password }).expect(401);
+
+      await post('/auth/profile', profile, cookie).expect(200);
+      await post('/auth/password', { password: 'corta' }, cookie).expect(422);
+    });
+  });
+
   it('rechaza datos con otra forma', async () => {
     await post('/auth/code').expect(400);
     await post('/auth/code', { email: ['a@b.pe'] }).expect(400);
