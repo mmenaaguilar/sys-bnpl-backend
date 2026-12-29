@@ -1,4 +1,5 @@
 import { createMercadoPago } from '../../../../test/mercado-pago.fixture.js';
+import { createPaypal } from '../../../../test/paypal.fixture.js';
 import { Money } from '../../../kernel/money/money.js';
 import type {
   PaymentGateway,
@@ -56,6 +57,22 @@ const cases: GatewayCase[] = [
       };
     },
   },
+  {
+    name: 'paypal',
+    create: () => {
+      const { gateway, setCapture, webhook, disconnect } = createPaypal();
+      return {
+        gateway,
+        pay: (code) => setCapture(code),
+        webhook: (code) => webhook(code),
+        alter: (request) => ({
+          ...request,
+          rawBody: Buffer.concat([request.rawBody, Buffer.from(' ')]),
+        }),
+        disconnect,
+      };
+    },
+  },
 ];
 
 describe.each(cases)('Pasarela $name', ({ create }) => {
@@ -83,9 +100,10 @@ describe.each(cases)('Pasarela $name', ({ create }) => {
 
     expect(first.paymentUrl).toMatch(/^https?:/);
     expect(await createCharge()).toEqual(first);
-    expect(await setup.gateway.findCharge({ attemptId: 'attempt-1' })).toEqual({
-      status: 'pending',
-    });
+    const { gatewayCode } = first;
+    expect(
+      await setup.gateway.findCharge({ attemptId: 'attempt-1', gatewayCode }),
+    ).toEqual({ status: 'pending' });
   });
 
   it('informa el cobro aprobado con su monto', async () => {
@@ -99,11 +117,11 @@ describe.each(cases)('Pasarela $name', ({ create }) => {
   });
 
   it('cierra un cobro pendiente y distingue uno inexistente', async () => {
-    await createCharge();
+    const { gatewayCode } = await createCharge();
 
-    expect(await setup.gateway.closeCharge({ attemptId: 'attempt-1' })).toEqual(
-      { status: 'closed' },
-    );
+    expect(
+      await setup.gateway.closeCharge({ attemptId: 'attempt-1', gatewayCode }),
+    ).toEqual({ status: 'closed' });
     expect(await setup.gateway.findCharge({ attemptId: 'x' })).toEqual({
       status: 'not-found',
     });

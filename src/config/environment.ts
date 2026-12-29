@@ -7,6 +7,17 @@ export const environment = {
       '',
     );
   },
+  /** Claves de PayPal, o `undefined` si no está configurado. */
+  get paypal() {
+    const {
+      PAYPAL_CLIENT_ID: clientId,
+      PAYPAL_CLIENT_SECRET: clientSecret,
+      PAYPAL_WEBHOOK_ID: webhookId,
+    } = process.env;
+    return clientId && clientSecret
+      ? { clientId, clientSecret, webhookId }
+      : undefined;
+  },
   /** Claves de Mercado Pago, o `undefined` si no está configurado. */
   get mercadoPago() {
     const {

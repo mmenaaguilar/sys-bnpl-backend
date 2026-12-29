@@ -76,6 +76,11 @@ Usa Checkout Pro con la Orders API. El medio `mercado-pago` se activa al complet
 - `MERCADO_PAGO_PAYER_EMAIL`: correo del comprador de prueba. Es provisional, hasta que el cliente tenga su cuenta.
 - `MERCADO_PAGO_WEBHOOK_SECRET`: firma secreta de los avisos, del evento "Order (Mercado Pago)" hacia `https://<api>/webhooks/mercado-pago`. Sin ella los avisos se rechazan, y el pago se confirma cuando el cliente vuelve o al vencer el enlace.
 
+## PayPal
+Usa la Orders API, siempre en Sandbox, y cobra en dólares con el tipo de cambio de `business-rules.ts`. El medio `paypal` se activa al completar en `.env`:
+- `PAYPAL_CLIENT_ID` y `PAYPAL_CLIENT_SECRET`: claves **Sandbox** de la aplicación.
+- `PAYPAL_WEBHOOK_ID`: identificador del aviso hacia `https://<api>/webhooks/paypal`, con los eventos `CHECKOUT.ORDER.APPROVED` y `PAYMENT.CAPTURE.COMPLETED`. Sin él los avisos se rechazan.
+
 ## Tiendas de prueba
 
 Hay dos, Zapatería Andina y Tecno Sur. Cada una se activa si su clave y su secreto tienen un valor en `.env`: `DEMO_MERCHANT_KEY` y `DEMO_MERCHANT_WEBHOOK_SECRET` para la primera, `DEMO_MERCHANT_2_KEY` y `DEMO_MERCHANT_2_WEBHOOK_SECRET` para la segunda. Genera cada valor con:
