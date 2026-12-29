@@ -1,4 +1,4 @@
-# Cuotaflex: backend
+# sys-bnpl: backend
 
 "Compra hoy y paga en cuotas, sin tarjeta de crédito." API en NestJS de un proyecto de portafolio. Todo el dinero es de prueba.
 

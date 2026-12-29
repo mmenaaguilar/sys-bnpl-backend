@@ -1,6 +1,6 @@
 ---
 name: add-dependency
-description: Agrega, actualiza o quita un paquete npm en Cuotaflex con las precauciones contra paquetes maliciosos. Úsalo antes de ejecutar npm install con un paquete, al tocar package.json o package-lock.json, o al resolver un aviso de npm audit.
+description: Agrega, actualiza o quita un paquete npm en sys-bnpl con las precauciones contra paquetes maliciosos. Úsalo antes de ejecutar npm install con un paquete, al tocar package.json o package-lock.json, o al resolver un aviso de npm audit.
 ---
 
 # Agregar o actualizar un paquete

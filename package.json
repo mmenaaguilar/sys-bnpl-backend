@@ -1,7 +1,7 @@
 {
-  "name": "backend-cuotaflex",
+  "name": "backend-sys-bnpl",
   "version": "0.0.1",
-  "description": "Backend de Cuotaflex: compra en cuotas con cuatro medios de pago",
+  "description": "Backend de sys-bnpl: compra en cuotas con cuatro medios de pago",
   "author": "",
   "private": true,
   "license": "UNLICENSED",

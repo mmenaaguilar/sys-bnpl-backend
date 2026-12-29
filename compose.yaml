@@ -1,4 +1,5 @@
 # Solo para desarrollo: docker compose up --build --watch
+name: backend-sys-bnpl
 services:
   backend:
     build:

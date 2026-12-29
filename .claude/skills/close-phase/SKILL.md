@@ -1,6 +1,6 @@
 ---
 name: close-phase
-description: Cierra una fase o rama de Cuotaflex con las comprobaciones, la revisión contra el plan, el commit y la petición de aprobación. Úsalo al terminar una fase, antes de integrar en main o cuando el usuario pregunte si una fase está lista.
+description: Cierra una fase o rama de sys-bnpl con las comprobaciones, la revisión contra el plan, el commit y la petición de aprobación. Úsalo al terminar una fase, antes de integrar en main o cuando el usuario pregunte si una fase está lista.
 ---
 
 # Cerrar una fase

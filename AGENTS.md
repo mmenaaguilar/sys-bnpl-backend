@@ -1,4 +1,4 @@
-# Cuotaflex: backend
+# sys-bnpl: backend
 
 Compra en cuotas con cuatro medios de pago. Proyecto de portafolio: el dinero es siempre de prueba.
 El plan completo está en `../plan.md`; léelo antes de empezar una fase.

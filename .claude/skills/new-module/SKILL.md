@@ -1,6 +1,6 @@
 ---
 name: new-module
-description: Crea un módulo de negocio de Cuotaflex en src/modules con sus carpetas, su puerta pública y sus límites. Úsalo al empezar accounting, risk, payments, merchants, credits o auth, o al agregar una entidad, un contrato o un repositorio a un módulo.
+description: Crea un módulo de negocio de sys-bnpl en src/modules con sus carpetas, su puerta pública y sus límites. Úsalo al empezar accounting, risk, payments, merchants, credits o auth, o al agregar una entidad, un contrato o un repositorio a un módulo.
 ---
 
 # Crear un módulo

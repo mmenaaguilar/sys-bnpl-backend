@@ -1,6 +1,6 @@
 ---
 name: new-use-case
-description: Crea o modifica una acción de negocio de Cuotaflex (carpeta en use-cases u operación de un servicio) con su prueba, transacción, eventos y permisos. Úsalo para acciones como RequestCredit, StartCharge o ProcessWebhook, y para decidir si una regla va en la entidad o en el caso de uso.
+description: Crea o modifica una acción de negocio de sys-bnpl (carpeta en use-cases u operación de un servicio) con su prueba, transacción, eventos y permisos. Úsalo para acciones como RequestCredit, StartCharge o ProcessWebhook, y para decidir si una regla va en la entidad o en el caso de uso.
 ---
 
 # Crear un caso de uso
