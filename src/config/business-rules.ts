@@ -20,6 +20,8 @@ export const businessRules = {
   },
   merchant: {
     commissionPercent: 8,
+    /** Fallos de un aviso a la tienda antes de alertar al administrador. */
+    maxNoticeFailures: 10,
   },
   payment: {
     attemptWindowMinutes: 10,

@@ -1,0 +1,260 @@
+import { MemoryUnitOfWork } from '../../infrastructure/adapters/memory.unit-of-work.js';
+import { Money } from '../../kernel/money/money.js';
+import type { AccountingService } from '../accounting/index.js';
+import type { MerchantWebhook } from './merchant-webhook.interface.js';
+import {
+  InvalidOrderError,
+  InvalidOrderStateError,
+  OrderAlreadyRegisteredError,
+  OrderNotFoundError,
+} from './merchants.errors.js';
+import type { Merchant, NewOrder } from './merchants.model.js';
+import { MerchantsRepository } from './merchants.repository.js';
+import { hashKey, MerchantsService } from './merchants.service.js';
+
+const pen = (cents: number) => Money.of(cents, 'PEN');
+
+const store: Merchant = {
+  id: 'store-1',
+  name: 'Tienda',
+  keyHash: hashKey('key-1'),
+  returnOrigins: ['https://tienda.pe'],
+  webhookUrl: 'https://tienda.pe/webhook',
+  webhookSecret: 'secret',
+};
+const otherStore: Merchant = {
+  ...store,
+  id: 'store-2',
+  keyHash: hashKey('key-2'),
+};
+const input: NewOrder = {
+  merchantOrderId: 'A-1',
+  amount: pen(300_00),
+  description: 'Zapatillas',
+  successUrl: 'https://tienda.pe/ok',
+  cancelUrl: 'https://tienda.pe/cancel',
+};
+
+describe('MerchantsService', () => {
+  let now: Date;
+  let unitOfWork: MemoryUnitOfWork;
+  let merchants: MerchantsService;
+  const record = vi.fn<AccountingService['record']>();
+  const reverse = vi.fn<AccountingService['reverse']>();
+  const send = vi.fn<MerchantWebhook['send']>();
+  const notify = vi.fn<() => Promise<void>>();
+
+  beforeEach(() => {
+    for (const mock of [record, reverse, notify]) {
+      mock.mockReset().mockResolvedValue();
+    }
+    send.mockReset().mockResolvedValue(true);
+    now = new Date('2026-01-10T12:00:00Z');
+    unitOfWork = new MemoryUnitOfWork();
+    merchants = new MerchantsService(
+      new MerchantsRepository(unitOfWork, [store, otherStore]),
+      { record, reverse } as unknown as AccountingService,
+      { send },
+      unitOfWork,
+      { notify },
+      { now: () => new Date(now) },
+    );
+  });
+
+  const register = async () =>
+    (await merchants.registerOrder(store, input)).orderId;
+  const statusOf = async (id: string) => (await merchants.getOrder(id))?.status;
+  const advanceMinutes = (minutes: number) => {
+    now = new Date(now.getTime() + minutes * 60_000);
+  };
+
+  it('identifica a la tienda solo por su clave', async () => {
+    expect(await merchants.authenticate('key-1')).toBe(store);
+    expect(await merchants.authenticate('store-1')).toBeUndefined();
+    expect(await merchants.authenticate('')).toBeUndefined();
+  });
+
+  it('registra el pedido y repetirlo devuelve el mismo enlace', async () => {
+    const [first, second] = await Promise.all([
+      merchants.registerOrder(store, input),
+      merchants.registerOrder(store, { ...input }),
+    ]);
+
+    expect(first.checkoutUrl).toBe(
+      `http://localhost:4200/checkout/${first.orderId}`,
+    );
+    expect(second).toEqual(first);
+  });
+
+  it('el mismo número con otro monto se rechaza, salvo en otra tienda', async () => {
+    const orderId = await register();
+    const changed = { ...input, amount: pen(1_00) };
+
+    await expect(merchants.registerOrder(store, changed)).rejects.toThrow(
+      OrderAlreadyRegisteredError,
+    );
+    const other = await merchants.registerOrder(otherStore, changed);
+    expect(other.orderId).not.toBe(orderId);
+  });
+
+  it.each([
+    'https://otra.pe/ok',
+    'http://tienda.pe/ok',
+    'https://tienda.pe.otra.pe/ok',
+    'https://tienda.pe@otra.pe/ok',
+    'javascript:alert(1)',
+    '/ok',
+  ])('rechaza la dirección de retorno %s', async (url) => {
+    await expect(
+      merchants.registerOrder(store, { ...input, successUrl: url }),
+    ).rejects.toThrow(InvalidOrderError);
+    await expect(
+      merchants.registerOrder(store, { ...input, cancelUrl: url }),
+    ).rejects.toThrow(InvalidOrderError);
+  });
+
+  it.each([
+    { amount: pen(0) },
+    { amount: Money.of(100, 'USD') },
+    { merchantOrderId: ' ' },
+    { description: '' },
+  ])('rechaza un pedido con %o', async (change) => {
+    await expect(
+      merchants.registerOrder(store, { ...input, ...change }),
+    ).rejects.toThrow(InvalidOrderError);
+  });
+
+  it('paga S/ 276 por una venta de S/ 300, una sola vez', async () => {
+    const orderId = await register();
+    await merchants.settleMerchant(orderId);
+    await merchants.settleMerchant(orderId);
+
+    expect(await merchants.getSettlements('store-1')).toMatchObject([
+      {
+        type: 'payment',
+        amount: pen(300_00),
+        commission: pen(24_00),
+        net: pen(276_00),
+      },
+    ]);
+    expect(await merchants.getSettlements('store-2')).toEqual([]);
+    expect(record.mock.calls.map(([entry]) => entry)).toMatchObject([
+      {
+        reference: `sale:${orderId}`,
+        lines: [
+          { account: 'installments-receivable', amount: pen(300_00) },
+          { account: 'merchants-payable', amount: pen(276_00) },
+          { account: 'commission-income', amount: pen(24_00) },
+        ],
+      },
+      {
+        reference: `merchant-paid:${orderId}`,
+        lines: [
+          { account: 'merchants-payable', side: 'debit', amount: pen(276_00) },
+          { account: 'cash', side: 'credit', amount: pen(276_00) },
+        ],
+      },
+    ]);
+  });
+
+  it('devuelve al cliente a la página que corresponde', async () => {
+    const orderId = await register();
+    expect((await merchants.getOrder(orderId))?.returnUrl).toBe(
+      input.cancelUrl,
+    );
+
+    await merchants.settleMerchant(orderId);
+    expect((await merchants.getOrder(orderId))?.returnUrl).toBe(
+      input.successUrl,
+    );
+  });
+
+  it('una devolución revierte el pago y la comisión, una sola vez', async () => {
+    const orderId = await register();
+    await merchants.settleMerchant(orderId);
+    await merchants.returnOrder(orderId);
+    await merchants.returnOrder(orderId);
+
+    expect(await statusOf(orderId)).toBe('returned');
+    expect(await merchants.getSettlements('store-1')).toMatchObject([
+      { type: 'payment' },
+      { type: 'return', net: pen(276_00) },
+    ]);
+    expect(reverse.mock.calls).toEqual([
+      [`sale:${orderId}`],
+      [`merchant-paid:${orderId}`],
+    ]);
+  });
+
+  it('un pedido anulado no se paga y uno sin aprobar no se devuelve', async () => {
+    const orderId = await register();
+    await expect(merchants.returnOrder(orderId)).rejects.toThrow(
+      InvalidOrderStateError,
+    );
+    await merchants.cancelOrder(orderId);
+
+    await expect(merchants.settleMerchant(orderId)).rejects.toThrow(
+      InvalidOrderStateError,
+    );
+    await expect(merchants.settleMerchant('x')).rejects.toThrow(
+      OrderNotFoundError,
+    );
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it('si falla la contabilidad no aprueba, no paga ni avisa', async () => {
+    const orderId = await register();
+    record.mockResolvedValueOnce().mockRejectedValueOnce(new Error('fallo'));
+
+    await expect(merchants.settleMerchant(orderId)).rejects.toThrow('fallo');
+    await merchants.sendPendingNotices();
+    expect(await statusOf(orderId)).toBe('pending');
+    expect(await merchants.getSettlements('store-1')).toEqual([]);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('avisa una vez de cada pedido aprobado o anulado', async () => {
+    await merchants.settleMerchant(await register());
+    const second = await merchants.registerOrder(store, {
+      ...input,
+      merchantOrderId: 'A-2',
+    });
+    await merchants.cancelOrder(second.orderId);
+
+    await merchants.sendPendingNotices();
+    await merchants.sendPendingNotices();
+    expect(send.mock.calls.map(([, notice]) => notice)).toMatchObject([
+      { type: 'order.approved', merchantOrderId: 'A-1' },
+      { type: 'order.cancelled', merchantOrderId: 'A-2' },
+    ]);
+  });
+
+  it('si la tienda no responde reintenta, y la compra sigue aprobada', async () => {
+    const orderId = await register();
+    await merchants.settleMerchant(orderId);
+    send.mockResolvedValueOnce(false);
+
+    await merchants.sendPendingNotices();
+    await merchants.sendPendingNotices();
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(await statusOf(orderId)).toBe('approved');
+
+    advanceMinutes(1);
+    await merchants.sendPendingNotices();
+    advanceMinutes(60);
+    await merchants.sendPendingNotices();
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('después de 10 fallos alerta una vez y deja de intentar', async () => {
+    await merchants.settleMerchant(await register());
+    send.mockResolvedValue(false);
+    for (let attempt = 0; attempt < 12; attempt++) {
+      await merchants.sendPendingNotices();
+      advanceMinutes(60);
+    }
+
+    expect(send).toHaveBeenCalledTimes(10);
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+});

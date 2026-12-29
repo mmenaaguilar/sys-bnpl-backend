@@ -37,6 +37,16 @@ export class Money {
     return Money.of(this.cents - other.cents, this.currency);
   }
 
+  /** Calcula un porcentaje entero, redondeado al céntimo más cercano. */
+  percentage(percent: number): Money {
+    if (!Number.isSafeInteger(percent) || percent < 0) {
+      throw new InvalidMoneyError(
+        'El porcentaje debe ser entero y no negativo.',
+      );
+    }
+    return Money.of(Math.round((this.cents * percent) / 100), this.currency);
+  }
+
   /** Divide en partes iguales; la última absorbe los céntimos sobrantes. */
   split(parts: number): Money[] {
     if (!Number.isSafeInteger(parts) || parts < 1) {

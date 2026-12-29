@@ -50,6 +50,9 @@ Hasta que exista el módulo `auth`, el usuario se indica con las cabeceras `x-us
 
 ## Rutas
 
+- `POST /orders`: la tienda registra un pedido con su clave en `x-merchant-key` y recibe el enlace para el cliente. Cuerpo: `merchantOrderId`, `amountCents`, `description`, `successUrl` y `cancelUrl`.
+- `GET /orders/:id`: datos del pedido para el cliente.
+- `GET /settlements`: lo pagado a la tienda, solo con el rol `merchant`.
 - `GET /payments/:reference`: historial de un pago, solo para su cliente.
 - `POST /payments/:reference/method`: cierra el intento abierto y abre otro. Cuerpo: `{ "method": "simulated" }`.
 - `POST /webhooks/:method`: avisos firmados de las pasarelas.
@@ -58,6 +61,16 @@ Hasta que exista el módulo `auth`, el usuario se indica con las cabeceras `x-us
 
 Un error de negocio responde 422 con su mensaje. El primer cobro se iniciará desde `credits`, que aún no existe.
 
+## Tienda de prueba
+
+Se activa si `DEMO_MERCHANT_KEY` y `DEMO_MERCHANT_WEBHOOK_SECRET` tienen un valor en `.env`. Genera cada una con:
+
+```bash
+node -e "console.log(crypto.randomBytes(32).toString('hex'))"
+```
+
+Los avisos van a `DEMO_MERCHANT_URL/webhooks/sys-bnpl` con la cabecera `x-sys-bnpl-signature: t=<segundos>,v1=<firma>`. La firma es el HMAC-SHA256 de `<segundos>.<cuerpo>` con el secreto de avisos. La tienda debe comprobarla e ignorar los avisos antiguos y los que tengan un `id` repetido.
+
 ## Estado
 
-Fase 3: base común, contabilidad (`accounting`), evaluación crediticia (`risk`) y pagos (`payments`) con la pasarela simulada.
+Fase 4: base común, contabilidad (`accounting`), evaluación crediticia (`risk`), pagos (`payments`) con la pasarela simulada y tiendas (`merchants`).

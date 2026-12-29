@@ -36,6 +36,17 @@ describe('Money', () => {
     expect(soles.equals(dollars)).toBe(false);
   });
 
+  it('calcula un porcentaje redondeado al céntimo', () => {
+    expect(Money.of(300_00, 'PEN').percentage(8).cents).toBe(24_00);
+    expect(Money.of(99, 'PEN').percentage(8).cents).toBe(8);
+    expect(() => Money.of(100, 'PEN').percentage(-1)).toThrow(
+      InvalidMoneyError,
+    );
+    expect(() => Money.of(100, 'PEN').percentage(1.5)).toThrow(
+      InvalidMoneyError,
+    );
+  });
+
   it('divide S/ 100 en 3 partes que suman exactamente S/ 100', () => {
     expect(cents(Money.of(100_00, 'PEN').split(3))).toEqual([
       33_33, 33_33, 33_34,
