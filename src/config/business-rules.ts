@@ -23,5 +23,9 @@ export const businessRules = {
   },
   payment: {
     attemptWindowMinutes: 10,
+    /** Fallos seguidos de un reembolso antes de avisar al administrador. */
+    maxRefundFailures: 5,
+    /** Soles por dólar, en diezmilésimas: 3_7500 es 3.75. */
+    penPerUsd: 3_7500,
   },
 } as const;

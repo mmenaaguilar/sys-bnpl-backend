@@ -48,6 +48,16 @@ npm run build
 
 Hasta que exista el módulo `auth`, el usuario se indica con las cabeceras `x-user-id` y `x-user-role` (`customer`, `merchant` o `admin`). La aplicación no arranca así fuera de `development` o `test`.
 
+## Rutas
+
+- `GET /payments/:reference`: historial de un pago, solo para su cliente.
+- `POST /payments/:reference/method`: cierra el intento abierto y abre otro. Cuerpo: `{ "method": "simulated" }`.
+- `POST /webhooks/:method`: avisos firmados de las pasarelas.
+- `GET /simulated-gateway/charges/:code`: estado de un cobro simulado.
+- `POST /simulated-gateway/charges/:code`: paga o rechaza un cobro simulado. Cuerpo: `{ "result": "approved", "webhooks": 1 }`; `webhooks` va de 0 (aviso perdido) a 5 (repetido).
+
+Un error de negocio responde 422 con su mensaje. El primer cobro se iniciará desde `credits`, que aún no existe.
+
 ## Estado
 
-Fase 2: base común, contabilidad (`accounting`) y evaluación crediticia (`risk`). Todavía no hay rutas de negocio.
+Fase 3: base común, contabilidad (`accounting`), evaluación crediticia (`risk`) y pagos (`payments`) con la pasarela simulada.

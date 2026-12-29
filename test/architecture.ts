@@ -9,13 +9,15 @@ export interface SourceFile {
 }
 
 const LAYERS = ['domain', 'use-cases', 'contracts', 'adapters'] as const;
-type Layer = (typeof LAYERS)[number] | 'root';
+/** `service` es un `*.service.ts` en la raíz de un módulo. */
+type Layer = (typeof LAYERS)[number] | 'service' | 'root';
 
 /** Paquetes externos permitidos; una capa que no figura puede usar todos. */
 const ALLOWED_PACKAGES: Partial<Record<Layer, readonly string[]>> = {
   domain: [],
   contracts: [],
   'use-cases': ['@nestjs/common', 'node:crypto'],
+  service: ['@nestjs/common', 'node:crypto'],
 };
 
 const ALLOWED_LAYERS: Record<Layer, readonly Layer[]> = {
@@ -23,7 +25,8 @@ const ALLOWED_LAYERS: Record<Layer, readonly Layer[]> = {
   contracts: ['domain', 'contracts'],
   'use-cases': ['domain', 'contracts', 'use-cases'],
   adapters: ['domain', 'contracts', 'use-cases', 'adapters'],
-  root: [...LAYERS, 'root'],
+  service: ['domain', 'contracts', 'service', 'root'],
+  root: [...LAYERS, 'service', 'root'],
 };
 
 const BASE_FOLDERS = ['kernel/', 'infrastructure/', 'config/'];
@@ -33,7 +36,9 @@ const isKernel = (path: string) => path.startsWith('kernel/');
 function locate(path: string) {
   const [area, module, folder, action] = path.split('/');
   if (area !== 'modules' || !module) return undefined;
-  const layer: Layer = LAYERS.find((name) => name === folder) ?? 'root';
+  const layer: Layer =
+    LAYERS.find((name) => name === folder) ??
+    (folder?.endsWith('.service.ts') ? 'service' : 'root');
   return {
     module,
     layer,
@@ -66,11 +71,12 @@ function checkModuleImport(from: string, to: string): string | undefined {
       return `${source.layer} solo usa kernel`;
     }
     if (
-      source.layer === 'use-cases' &&
+      (source.layer === 'use-cases' || source.layer === 'service') &&
       (to.startsWith('infrastructure/adapters/') ||
-        to.startsWith('infrastructure/auth/'))
+        to.startsWith('infrastructure/auth/') ||
+        to.startsWith('infrastructure/http/'))
     ) {
-      return 'un caso de uso no conoce adaptadores ni HTTP';
+      return 'un caso de uso o servicio no conoce adaptadores ni HTTP';
     }
     return undefined;
   }

@@ -17,6 +17,7 @@ describe('Arquitectura', () => {
 
   const payment = 'modules/payments/domain/payment/payment.ts';
   const charge = 'modules/payments/use-cases/start-charge/start-charge.ts';
+  const service = 'modules/risk/risk.service.ts';
   const listener = 'modules/credits/adapters/events/credits.listener.ts';
 
   it.each([
@@ -33,6 +34,16 @@ describe('Arquitectura', () => {
       '../../../risk/index.js',
     ],
     ['caso de uso usa Injectable', charge, '@nestjs/common'],
+    [
+      'servicio usa contratos',
+      service,
+      './contracts/credit-profile-repository.interface.js',
+    ],
+    [
+      'servicio usa la configuración',
+      service,
+      '../../config/business-rules.js',
+    ],
     [
       'adaptador usa otro módulo por su puerta',
       listener,
@@ -109,6 +120,17 @@ describe('Arquitectura', () => {
       '../../../../infrastructure/adapters/system.clock.js',
     ],
     ['caso de uso usa Express', charge, 'express'],
+    [
+      'servicio usa un adaptador',
+      service,
+      './adapters/memory/credit-profile-memory.repository.js',
+    ],
+    [
+      'servicio usa un adaptador común',
+      service,
+      '../../infrastructure/adapters/system.clock.js',
+    ],
+    ['servicio usa Express', service, 'express'],
     [
       'entrar al interior de otro módulo',
       listener,

@@ -12,10 +12,11 @@ Monolito modular. Cada módulo de `src/modules` se usa solo por su `index.ts` o 
 - `contracts`: interfaces (`.interface.ts`), cada una con su `Symbol` para inyectarla.
 - `use-cases`: una carpeta por acción. Un caso de uso no llama a otro de su módulo.
 - `adapters`: detalles como HTTP, memoria, pasarelas y tareas.
+- `<module>.service.ts`: en los módulos sin `use-cases`, ofrece las operaciones y respeta los mismos límites.
 
 Fuera de los módulos, y sin depender de ninguno:
 - `src/kernel`: piezas puras para escribir las reglas (`Money`, `DomainError`, `DomainEvent`). No usa paquetes ni otras carpetas.
-- `src/infrastructure`: servicios técnicos comunes (hora, transacciones, eventos, avisos y acceso). Los casos de uso solo usan sus `contracts`. Lo técnico de un solo módulo, como una pasarela, va en los `adapters` de ese módulo.
+- `src/infrastructure`: servicios técnicos comunes (hora, transacciones, eventos, avisos, acceso y errores HTTP). Los casos de uso solo usan sus `contracts`. Lo técnico de un solo módulo, como una pasarela, va en los `adapters` de ese módulo.
 
 `test/architecture.spec.ts` comprueba estos límites. Si falla, corrige el código, no la prueba.
 
@@ -47,6 +48,7 @@ Una rama por fase, desde `main` actualizado. Solo se integra con las pruebas pas
 Lee la guía completa antes de empezar la tarea:
 - `.agents/skills/new-module/SKILL.md`: crear un módulo.
 - `.agents/skills/new-use-case/SKILL.md`: crear una acción de negocio.
+- `.agents/skills/new-gateway/SKILL.md`: agregar una pasarela de pago.
 - `.agents/skills/add-dependency/SKILL.md`: agregar o actualizar un paquete.
 - `.agents/skills/close-phase/SKILL.md`: terminar una fase.
 
