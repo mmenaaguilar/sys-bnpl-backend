@@ -13,6 +13,10 @@ export const businessRules = {
     /** Días de atraso tras los que el crédito se registra como pérdida. */
     writeOffAfterDays: 60,
     reminderDaysBefore: 3,
+    /** Minutos para pagar la primera cuota antes de anular el crédito. */
+    firstPaymentWindowMinutes: 60,
+    /** Días en que se siguen buscando cobros tardíos de un crédito cerrado. */
+    latePaymentSearchDays: 7,
   },
   newCustomer: {
     creditLimit: Money.of(300_00, 'PEN'),

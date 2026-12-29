@@ -20,6 +20,13 @@ describe('Money', () => {
     expect(ten.cents).toBe(10_00);
   });
 
+  it('suma una lista, también vacía', () => {
+    const amounts = [Money.of(10_00, 'PEN'), Money.of(5_50, 'PEN')];
+
+    expect(Money.sum(amounts, 'PEN').cents).toBe(15_50);
+    expect(Money.sum([], 'PEN').isZero()).toBe(true);
+  });
+
   it('no permite un resultado negativo', () => {
     expect(() => Money.of(1, 'PEN').subtract(Money.of(2, 'PEN'))).toThrow(
       InvalidMoneyError,

@@ -1,0 +1,89 @@
+import request from 'supertest';
+import { createCredits, STORE } from '../../../../../test/credits.fixture.js';
+
+describe('Rutas de credits', () => {
+  let t: Awaited<ReturnType<typeof createCredits>>;
+
+  beforeEach(async () => {
+    t = await createCredits();
+  });
+
+  afterEach(() => t.close());
+
+  const as = (id: string, role = 'customer') => {
+    const headers = { 'x-user-id': id, 'x-user-role': role };
+    const server = t.app.getHttpServer();
+    return {
+      get: (path: string) => request(server).get(path).set(headers),
+      post: (path: string, body: object = {}) =>
+        request(server).post(path).set(headers).send(body),
+    };
+  };
+
+  it('compra, paga, consulta y devuelve solo con peticiones HTTP', async () => {
+    const orderId = await t.registerOrder();
+    const ana = as('ana');
+    const quote = await ana.get(`/orders/${orderId}/quote`).expect(200);
+    expect(quote.body.installments).toHaveLength(4);
+
+    const { body } = await ana
+      .post('/credits', { orderId, acceptsTerms: true })
+      .expect(200);
+    const path = `/credits/${body.creditId}`;
+    const charge = await ana
+      .post(`${path}/installments/1/payment`, { method: 'simulated' })
+      .expect(200);
+    await request(t.app.getHttpServer())
+      .post(new URL(charge.body.paymentUrl).pathname)
+      .send({ result: 'approved', webhooks: 3 })
+      .expect(200);
+
+    const credit = await ana.get(path).expect(200);
+    expect(credit.body).toMatchObject({
+      status: 'active',
+      outstandingBalance: { cents: 225_00, currency: 'PEN' },
+    });
+    const list = await ana.get('/credits').expect(200);
+    expect(list.body).toEqual([credit.body]);
+    const portfolio = await as('root', 'admin')
+      .get('/credits/portfolio')
+      .expect(200);
+    expect(portfolio.body.activeCredits).toBe(1);
+
+    await as(STORE, 'merchant').post(`/orders/${orderId}/return`).expect(204);
+    const returned = await ana.get(path).expect(200);
+    expect(returned.body.status).toBe('returned');
+  });
+
+  it('separa a cada cliente y cada rol', async () => {
+    const { orderId, creditId } = await t.requestCredit();
+    const luis = as('luis');
+
+    await luis.get(`/credits/${creditId}`).expect(404);
+    await luis.get('/credits').expect(200, []);
+    await luis
+      .post(`/credits/${creditId}/installments/1/payment`, {
+        method: 'simulated',
+      })
+      .expect(422);
+    await as('ana').post(`/orders/${orderId}/return`).expect(403);
+    await as('ana').get('/credits/portfolio').expect(403);
+    await as(STORE, 'merchant').get('/credits').expect(403);
+    await request(t.app.getHttpServer()).get('/credits').expect(401);
+  });
+
+  it('explica los datos inválidos', async () => {
+    const orderId = await t.registerOrder();
+    const { creditId } = await t.requestCredit();
+    const ana = as('ana');
+    const pay = (number: string, body: object) =>
+      ana.post(`/credits/${creditId}/installments/${number}/payment`, body);
+
+    await ana.post('/credits', {}).expect(400);
+    await ana.post('/credits', { orderId, acceptsTerms: 'sí' }).expect(422);
+    await pay('1', {}).expect(400);
+    await pay('uno', { method: 'simulated' }).expect(400);
+    await pay('2', { method: 'simulated' }).expect(422);
+    await pay('9', { method: 'simulated' }).expect(422);
+  });
+});

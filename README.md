@@ -52,6 +52,12 @@ Hasta que exista el módulo `auth`, el usuario se indica con las cabeceras `x-us
 
 - `POST /orders`: la tienda registra un pedido con su clave en `x-merchant-key` y recibe el enlace para el cliente. Cuerpo: `merchantOrderId`, `amountCents`, `description`, `successUrl` y `cancelUrl`.
 - `GET /orders/:id`: datos del pedido para el cliente.
+- `GET /orders/:id/quote`: cuotas, fechas, mora y evaluación, antes de aceptar.
+- `POST /orders/:id/return`: la tienda devuelve la compra completa. Solo con el rol `merchant`.
+- `POST /credits`: crea la compra en cuotas. Cuerpo: `{ "orderId": "...", "acceptsTerms": true }`.
+- `GET /credits` y `GET /credits/:id`: compras del cliente, con sus cuotas.
+- `POST /credits/:id/installments/:number/payment`: inicia el pago de una cuota y devuelve el enlace. Cuerpo: `{ "method": "simulated" }`.
+- `GET /credits/portfolio`: deuda, mora, pérdidas y ganancia. Solo con el rol `admin`.
 - `GET /settlements`: lo pagado a la tienda, solo con el rol `merchant`.
 - `GET /payments/:reference`: historial de un pago, solo para su cliente.
 - `POST /payments/:reference/method`: cierra el intento abierto y abre otro. Cuerpo: `{ "method": "simulated" }`.
@@ -59,7 +65,7 @@ Hasta que exista el módulo `auth`, el usuario se indica con las cabeceras `x-us
 - `GET /simulated-gateway/charges/:code`: estado de un cobro simulado.
 - `POST /simulated-gateway/charges/:code`: paga o rechaza un cobro simulado. Cuerpo: `{ "result": "approved", "webhooks": 1 }`; `webhooks` va de 0 (aviso perdido) a 5 (repetido).
 
-Un error de negocio responde 422 con su mensaje. El primer cobro se iniciará desde `credits`, que aún no existe.
+Un error de negocio responde 422 con su mensaje.
 
 ## Tienda de prueba
 
@@ -73,4 +79,4 @@ Los avisos van a `DEMO_MERCHANT_URL/webhooks/sys-bnpl` con la cabecera `x-sys-bn
 
 ## Estado
 
-Fase 4: base común, contabilidad (`accounting`), evaluación crediticia (`risk`), pagos (`payments`) con la pasarela simulada y tiendas (`merchants`).
+Fase 5: base común, contabilidad (`accounting`), evaluación crediticia (`risk`), pagos (`payments`) con la pasarela simulada, tiendas (`merchants`) y compras en cuotas (`credits`). El recorrido completo ya funciona.

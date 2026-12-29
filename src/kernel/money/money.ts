@@ -24,6 +24,13 @@ export class Money {
     return Money.of(0, currency);
   }
 
+  static sum(amounts: readonly Money[], currency: Currency): Money {
+    return amounts.reduce(
+      (total, amount) => total.add(amount),
+      Money.zero(currency),
+    );
+  }
+
   add(other: Money): Money {
     this.assertSameCurrency(other);
     return Money.of(this.cents + other.cents, this.currency);
