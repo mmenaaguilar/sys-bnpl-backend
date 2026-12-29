@@ -17,6 +17,7 @@ import { MerchantsService } from '../src/modules/merchants/index.js';
 import { PaymentsJobs } from '../src/modules/payments/adapters/jobs/payments.jobs.js';
 import { SimulatedGateway } from '../src/modules/payments/adapters/simulated/simulated.gateway.js';
 import { ProcessWebhook } from '../src/modules/payments/use-cases/process-webhook/process-webhook.js';
+import { allowUserHeaders } from './header.authenticator.js';
 
 export const STORE = 'demo-store';
 export const pen = (cents: number) => Money.of(cents, 'PEN');
@@ -41,6 +42,7 @@ export async function createCredits() {
     rawBody: true,
   });
   Logger.overrideLogger(false);
+  allowUserHeaders(app);
   await app.init();
 
   const gateway = app.get(SimulatedGateway);

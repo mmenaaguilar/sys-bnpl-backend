@@ -44,22 +44,43 @@ npm test
 npm run build
 ```
 
-## Acceso provisional
+## Acceso
 
-Hasta que exista el módulo `auth`, el usuario se indica con las cabeceras `x-user-id` y `x-user-role` (`customer`, `merchant` o `admin`). La aplicación no arranca así fuera de `development` o `test`.
+- **Clientes y administradores:** entran con un código de un solo uso que llega a su correo o, si la crearon, con su contraseña. También con Google, si está activo. Quien la olvida entra con un código y crea otra. La sesión va en una cookie `HttpOnly` y se puede anular al instante.
+- **Administrador:** solo el correo de `ADMIN_EMAIL`, si se configura antes de que entre por primera vez.
+- **Tiendas:** su servidor envía su clave en `x-merchant-key`.
+- **Clientes de prueba:** `ana@example.com`, `luis@example.com` y `rosa@example.com`, solo con `NODE_ENV=development`.
+
+La aplicación no arranca fuera de `development` o `test` sin `RESEND_API_KEY`.
+
+### Google
+Se activa con `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` en `.env`, de un cliente OAuth de tipo "Aplicación web". Su URI de redirección autorizado es `<FRONT_URL>/api/auth/google/callback`; en desarrollo, `http://localhost:4200/api/auth/google/callback`. Lleva a la misma cuenta que los otros métodos si el correo coincide.
+
+### Correos
+Con `RESEND_API_KEY` en `.env`, los códigos se envían con [Resend](https://resend.com). `EMAIL_FROM` es el remitente; vacío usa el de prueba de Resend, que **solo entrega al correo con el que se creó esa cuenta**. Para enviar a cualquiera hay que verificar un dominio propio.
+
+En desarrollo, si falta la clave o Resend no acepta el envío, el código aparece en la consola del backend.
 
 ## Rutas
 
+- `GET /auth/methods`: formas de entrar activas.
+- `GET /auth/google`: lleva a Google y, al volver, a la página de entrada del front.
+- `POST /auth/code`: envía un código al correo. Cuerpo: `{ "email": "..." }`.
+- `POST /auth/session`: entra con el código o la contraseña y abre la sesión. Cuerpo: `{ "email": "...", "code": "..." }` o `{ "email": "...", "password": "..." }`.
+- `POST /auth/password`: crea o cambia la contraseña, hasta 15 minutos después de entrar. Cierra las demás sesiones. Cuerpo: `{ "password": "..." }`.
+- `GET /auth/me`: quién tiene la sesión abierta. Con el rol `newcomer` aún faltan sus datos.
+- `POST /auth/profile`: completa nombre y DNI, una sola vez. Cuerpo: `{ "name": "...", "dni": "..." }`.
+- `POST /auth/sign-out`: cierra la sesión.
 - `POST /orders`: la tienda registra un pedido con su clave en `x-merchant-key` y recibe el enlace para el cliente. Cuerpo: `merchantOrderId`, `amountCents`, `description`, `successUrl` y `cancelUrl`.
 - `GET /orders/:id`: datos del pedido para el cliente.
 - `GET /orders/:id/quote`: cuotas, fechas, mora y evaluación, antes de aceptar.
-- `POST /orders/:id/return`: la tienda devuelve la compra completa. Solo con el rol `merchant`.
+- `POST /orders/:id/return`: la tienda devuelve la compra completa, con su clave en `x-merchant-key`.
 - `POST /credits`: crea la compra en cuotas. Cuerpo: `{ "orderId": "...", "acceptsTerms": true }`.
 - `GET /credits` y `GET /credits/:id`: compras del cliente, con sus cuotas. La segunda incluye el pago de la siguiente cuota, si ya se intentó.
 - `GET /credit-profile`: puntos, cupo, compras a la vez e historial, solo los del propio cliente.
 - `POST /credits/:id/installments/:number/payment`: inicia el pago de una cuota y devuelve el enlace. Cuerpo: `{ "method": "simulated" }`.
 - `GET /credits/portfolio`: deuda, mora, pérdidas y ganancia. Solo con el rol `admin`.
-- `GET /settlements`: lo pagado a la tienda, solo con el rol `merchant`.
+- `GET /settlements`: lo pagado a la tienda, con su clave en `x-merchant-key`.
 - `GET /payments/methods`: códigos de los medios de pago disponibles.
 - `GET /payments/:reference`: historial de un pago, solo para su cliente.
 - `POST /payments/:reference/verify`: consulta a la pasarela un pago en espera, cuando el cliente vuelve.

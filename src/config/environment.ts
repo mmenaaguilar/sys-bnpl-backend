@@ -7,6 +7,29 @@ export const environment = {
       '',
     );
   },
+  /** Correo de quien administra sys-bnpl, o `undefined` si no hay nadie. */
+  get adminEmail(): string | undefined {
+    return process.env.ADMIN_EMAIL?.trim().toLowerCase() || undefined;
+  },
+  /** Envío de correos con Resend, o `undefined` si no está configurado. */
+  get resend() {
+    const { RESEND_API_KEY: apiKey, EMAIL_FROM: from } = process.env;
+    return apiKey
+      ? { apiKey, from: from || 'sys-bnpl <onboarding@resend.dev>' }
+      : undefined;
+  },
+  /** Inicio de sesión con Google, o `undefined` si no está configurado. */
+  get google() {
+    const { GOOGLE_CLIENT_ID: clientId, GOOGLE_CLIENT_SECRET: clientSecret } =
+      process.env;
+    return clientId && clientSecret
+      ? {
+          clientId,
+          clientSecret,
+          redirectUri: `${environment.frontUrl}/api/auth/google/callback`,
+        }
+      : undefined;
+  },
   /** Claves de PayPal, o `undefined` si no está configurado. */
   get paypal() {
     const {

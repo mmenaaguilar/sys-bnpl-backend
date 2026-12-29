@@ -1,4 +1,5 @@
-export const ROLES = ['customer', 'merchant', 'admin'] as const;
+/** `newcomer` confirmó su correo, pero aún no completa sus datos. */
+export const ROLES = ['newcomer', 'customer', 'merchant', 'admin'] as const;
 
 export type Role = (typeof ROLES)[number];
 
