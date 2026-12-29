@@ -81,6 +81,15 @@ Usa la Orders API, siempre en Sandbox, y cobra en dólares con el tipo de cambio
 - `PAYPAL_CLIENT_ID` y `PAYPAL_CLIENT_SECRET`: claves **Sandbox** de la aplicación.
 - `PAYPAL_WEBHOOK_ID`: identificador del aviso hacia `https://<api>/webhooks/paypal`, con los eventos `CHECKOUT.ORDER.APPROVED` y `PAYMENT.CAPTURE.COMPLETED`. Sin él los avisos se rechazan.
 
+## Stripe
+Usa Stripe Checkout, siempre en modo de prueba, y cobra en soles con tarjeta. El medio `stripe` se activa al completar en `.env`:
+- `STRIPE_SECRET_KEY`: clave de prueba. Sin una cuenta, se obtiene con `stripe sandbox create --email <correo>` y vence en 7 días. Una clave real impide arrancar.
+- `STRIPE_WEBHOOK_SECRET`: firma de los avisos. Sin ella se rechazan. En desarrollo la entrega este comando, que reenvía los avisos a tu equipo:
+
+```bash
+stripe listen --events checkout.session.completed,checkout.session.expired --forward-to localhost:3000/webhooks/stripe
+```
+
 ## Tienda de prueba
 
 Se activa si `DEMO_MERCHANT_KEY` y `DEMO_MERCHANT_WEBHOOK_SECRET` tienen un valor en `.env`. Genera cada una con:
