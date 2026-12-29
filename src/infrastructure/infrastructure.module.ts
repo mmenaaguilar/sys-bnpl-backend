@@ -20,4 +20,4 @@ import { UNIT_OF_WORK } from './contracts/unit-of-work.interface.js';
   // MemoryUnitOfWork se exporta para los repositorios en memoria.
   exports: [MemoryUnitOfWork, UNIT_OF_WORK, EVENT_BUS, CLOCK, NOTIFIER],
 })
-export class SharedModule {}
+export class InfrastructureModule {}

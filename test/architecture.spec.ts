@@ -11,7 +11,7 @@ describe('Arquitectura', () => {
     // Evita que la prueba pase por no haber leído nada.
     expect(
       files.find(({ path }) => path === 'app.module.ts')?.imports,
-    ).toContain('./shared/shared.module.js');
+    ).toContain('./infrastructure/infrastructure.module.js');
     expect(findViolations(files)).toEqual([]);
   });
 
@@ -20,7 +20,7 @@ describe('Arquitectura', () => {
   const listener = 'modules/credits/adapters/events/credits.listener.ts';
 
   it.each([
-    ['domain usa Money', payment, '../../../../shared/money/money.js'],
+    ['domain usa Money', payment, '../../../../kernel/money/money.js'],
     ['domain usa domain', payment, './payment-attempt.js'],
     [
       'caso de uso usa contratos',
@@ -40,6 +40,16 @@ describe('Arquitectura', () => {
     ],
     ['adaptador usa cualquier paquete', listener, 'stripe'],
     [
+      'caso de uso usa un contrato común',
+      charge,
+      '../../../../infrastructure/contracts/clock.interface.js',
+    ],
+    [
+      'infrastructure usa kernel',
+      'infrastructure/contracts/event-bus.interface.ts',
+      '../../kernel/domain-event.js',
+    ],
+    [
       'app.module entra por la puerta',
       'app.module.ts',
       './modules/payments/index.js',
@@ -50,6 +60,27 @@ describe('Arquitectura', () => {
 
   it.each([
     ['domain usa NestJS', payment, '@nestjs/common'],
+    [
+      'domain usa infrastructure',
+      payment,
+      '../../../../infrastructure/contracts/clock.interface.js',
+    ],
+    ['kernel usa NestJS', 'kernel/money/money.ts', '@nestjs/common'],
+    [
+      'kernel usa infrastructure',
+      'kernel/money/money.ts',
+      '../../infrastructure/contracts/clock.interface.js',
+    ],
+    [
+      'kernel usa la configuración',
+      'kernel/money/money.ts',
+      '../../config/business-rules.js',
+    ],
+    [
+      'kernel usa un módulo',
+      'kernel/money/money.ts',
+      '../../modules/payments/index.js',
+    ],
     [
       'domain usa contratos',
       payment,
@@ -75,7 +106,7 @@ describe('Arquitectura', () => {
     [
       'caso de uso usa un adaptador común',
       charge,
-      '../../../../shared/adapters/system.clock.js',
+      '../../../../infrastructure/adapters/system.clock.js',
     ],
     ['caso de uso usa Express', charge, 'express'],
     [
@@ -85,8 +116,8 @@ describe('Arquitectura', () => {
     ],
     ['importarse por su propia puerta', charge, '../../index.js'],
     [
-      'shared usa un módulo',
-      'shared/shared.module.ts',
+      'infrastructure usa un módulo',
+      'infrastructure/infrastructure.module.ts',
       '../modules/payments/index.js',
     ],
     [

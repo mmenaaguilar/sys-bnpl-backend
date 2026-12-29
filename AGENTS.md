@@ -8,11 +8,14 @@ El plan completo está en `../plan.md`; léelo antes de empezar una fase.
 
 ## Arquitectura
 Monolito modular. Cada módulo de `src/modules` se usa solo por su `index.ts` o por eventos.
-- `domain`: reglas puras; solo usa `domain`, `shared/money` y `shared/domain`. Sin NestJS ni otros paquetes.
+- `domain`: reglas puras; solo usa `domain` y `kernel`. Sin NestJS ni otros paquetes.
 - `contracts`: interfaces (`.interface.ts`), cada una con su `Symbol` para inyectarla.
 - `use-cases`: una carpeta por acción. Un caso de uso no llama a otro de su módulo.
 - `adapters`: detalles como HTTP, memoria, pasarelas y tareas.
-- `shared`: solo lo que usan dos o más módulos; no depende de ninguno.
+
+Fuera de los módulos, y sin depender de ninguno:
+- `src/kernel`: piezas puras para escribir las reglas (`Money`, `DomainError`, `DomainEvent`). No usa paquetes ni otras carpetas.
+- `src/infrastructure`: servicios técnicos comunes (hora, transacciones, eventos, avisos y acceso). Los casos de uso solo usan sus `contracts`. Lo técnico de un solo módulo, como una pasarela, va en los `adapters` de ese módulo.
 
 `test/architecture.spec.ts` comprueba estos límites. Si falla, corrige el código, no la prueba.
 

@@ -11,8 +11,6 @@ export interface SourceFile {
 const LAYERS = ['domain', 'use-cases', 'contracts', 'adapters'] as const;
 type Layer = (typeof LAYERS)[number] | 'root';
 
-const COMMON_PIECES = ['shared/money/', 'shared/domain/'];
-
 /** Paquetes externos permitidos; una capa que no figura puede usar todos. */
 const ALLOWED_PACKAGES: Partial<Record<Layer, readonly string[]>> = {
   domain: [],
@@ -27,6 +25,10 @@ const ALLOWED_LAYERS: Record<Layer, readonly Layer[]> = {
   adapters: ['domain', 'contracts', 'use-cases', 'adapters'],
   root: [...LAYERS, 'root'],
 };
+
+const BASE_FOLDERS = ['kernel/', 'infrastructure/', 'config/'];
+
+const isKernel = (path: string) => path.startsWith('kernel/');
 
 function locate(path: string) {
   const [area, module, folder, action] = path.split('/');
@@ -46,23 +48,27 @@ function checkModuleImport(from: string, to: string): string | undefined {
   const isSpec = from.endsWith('.spec.ts');
 
   if (!source) {
-    if (!target) return undefined;
-    if (!from.startsWith('shared/') && !from.startsWith('config/')) {
-      return target.isIndex ? undefined : 'solo se entra por index.ts';
+    if (isKernel(from) && !isSpec && !isKernel(to)) {
+      return 'kernel no depende de ninguna otra carpeta';
     }
-    return 'shared y config no dependen de ningún módulo';
+    if (!target) return undefined;
+    if (BASE_FOLDERS.some((folder) => from.startsWith(folder))) {
+      return 'kernel, infrastructure y config no dependen de ningún módulo';
+    }
+    return target.isIndex ? undefined : 'solo se entra por index.ts';
   }
 
   const isInner = source.layer === 'domain' || source.layer === 'contracts';
 
   if (!target) {
     if (isSpec) return undefined;
-    if (isInner && !COMMON_PIECES.some((piece) => to.startsWith(piece))) {
-      return `${source.layer} solo usa piezas comunes como Money`;
+    if (isInner && !isKernel(to)) {
+      return `${source.layer} solo usa kernel`;
     }
     if (
       source.layer === 'use-cases' &&
-      (to.startsWith('shared/adapters/') || to.startsWith('shared/auth/'))
+      (to.startsWith('infrastructure/adapters/') ||
+        to.startsWith('infrastructure/auth/'))
     ) {
       return 'un caso de uso no conoce adaptadores ni HTTP';
     }
@@ -90,8 +96,10 @@ function checkModuleImport(from: string, to: string): string | undefined {
 }
 
 function checkPackage(from: string, name: string): string | undefined {
+  if (from.endsWith('.spec.ts')) return undefined;
+  if (isKernel(from)) return 'kernel no usa paquetes';
   const source = locate(from);
-  if (!source || from.endsWith('.spec.ts')) return undefined;
+  if (!source) return undefined;
   const allowed = ALLOWED_PACKAGES[source.layer];
   return allowed && !allowed.includes(name)
     ? `${source.layer} no puede usar este paquete`

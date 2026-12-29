@@ -1,4 +1,4 @@
-import type { DomainEvent } from '../domain/domain-event.js';
+import type { DomainEvent } from '../../kernel/domain-event.js';
 
 export const EVENT_BUS = Symbol('EventBus');
 

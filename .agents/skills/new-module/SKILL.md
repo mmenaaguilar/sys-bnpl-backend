@@ -18,16 +18,16 @@ Crea solo carpetas y archivos con contenido.
 
 ## Entidad
 - Constructor privado y métodos con nombre de negocio, como `payInstallment`. Nunca `setStatus()`.
-- Protege sus reglas y lanza errores que extienden `DomainError` (`src/shared/domain/domain-error.ts`), con mensaje en español.
+- Protege sus reglas y lanza errores que extienden `DomainError` (`src/kernel/domain-error.ts`), con mensaje en español.
 - Recibe la fecha, los identificadores y las reglas como parámetros. No usa `new Date()`, NestJS ni `src/config/business-rules.ts`.
 - La prueba cubre cada regla del plan, también lo que debe rechazarse.
 
 ## Contrato
-Interfaz y símbolo juntos en `<name>.interface.ts`, como en `src/shared/contracts/clock.interface.ts`. Se inyecta con `@Inject(SIMBOLO)` y la interfaz se importa con `type`.
+Interfaz y símbolo juntos en `<name>.interface.ts`, como en `src/infrastructure/contracts/clock.interface.ts`. Se inyecta con `@Inject(SIMBOLO)` y la interfaz se importa con `type`.
 
 ## Repositorio en memoria
 - Guarda y devuelve copias: modificar una entidad sin guardarla no debe cambiar lo almacenado.
-- Antes de cada escritura registra cómo deshacerla con `onRollback` de `MemoryUnitOfWork` (`src/shared/adapters/memory.unit-of-work.ts`).
+- Antes de cada escritura registra cómo deshacerla con `onRollback` de `MemoryUnitOfWork` (`src/infrastructure/adapters/memory.unit-of-work.ts`).
 
 ## Puerta pública
 `index.ts` exporta solo lo que otros necesitan: el módulo de NestJS, las operaciones ofrecidas, sus tipos y los eventos. Nunca entidades, repositorios ni adaptadores. Para que otro módulo inyecte una operación, agrégala también a `exports` del módulo.

@@ -1,4 +1,4 @@
-import { Money } from '../shared/money/money.js';
+import { Money } from '../kernel/money/money.js';
 
 /**
  * Valores configurables del negocio. Un cambio solo afecta a compras nuevas:

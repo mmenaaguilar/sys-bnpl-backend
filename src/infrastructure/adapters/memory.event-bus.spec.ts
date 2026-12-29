@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import type { DomainEvent } from '../domain/domain-event.js';
+import type { DomainEvent } from '../../kernel/domain-event.js';
 import { MemoryEventBus } from './memory.event-bus.js';
 import { MemoryUnitOfWork } from './memory.unit-of-work.js';
 
