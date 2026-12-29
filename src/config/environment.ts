@@ -7,6 +7,10 @@ export const environment = {
       '',
     );
   },
+  /** Correo de quien administra sys-bnpl, o `undefined` si no hay nadie. */
+  get adminEmail(): string | undefined {
+    return process.env.ADMIN_EMAIL?.trim().toLowerCase() || undefined;
+  },
   /** Claves de PayPal, o `undefined` si no está configurado. */
   get paypal() {
     const {

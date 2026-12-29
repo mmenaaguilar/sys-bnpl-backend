@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
+import { allowUserHeaders } from '../../../../../test/header.authenticator.js';
 import { AppModule } from '../../../../app.module.js';
 import { MerchantsService } from '../../merchants.service.js';
 
@@ -23,6 +24,7 @@ describe('Rutas de merchants', () => {
       imports: [AppModule],
     }).compile();
     app = module.createNestApplication();
+    allowUserHeaders(app);
     await app.init();
   });
 
@@ -59,6 +61,20 @@ describe('Rutas de merchants', () => {
       returnUrl: order.cancelUrl,
     });
     await get('/orders/x', 'ana', 'customer').expect(404);
+  });
+
+  it('la clave identifica a la tienda en todas sus rutas', async () => {
+    const settlements = (key: string) =>
+      request(app.getHttpServer())
+        .get('/settlements')
+        .set('x-merchant-key', key);
+
+    await settlements('test-key').expect(200, []);
+    await settlements('otra').expect(401);
+    await request(app.getHttpServer())
+      .get('/orders/x')
+      .set('x-merchant-key', 'test-key')
+      .expect(403);
   });
 
   it('exige la clave de la tienda', async () => {
