@@ -1,0 +1,125 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, posix } from 'node:path';
+import ts from 'typescript';
+
+/** Rutas relativas a `src`, siempre con `/`. */
+export interface SourceFile {
+  readonly path: string;
+  readonly imports: readonly string[];
+}
+
+const LAYERS = ['domain', 'use-cases', 'contracts', 'adapters'] as const;
+type Layer = (typeof LAYERS)[number] | 'root';
+
+const COMMON_PIECES = ['shared/money/', 'shared/domain/'];
+
+/** Paquetes externos permitidos; una capa que no figura puede usar todos. */
+const ALLOWED_PACKAGES: Partial<Record<Layer, readonly string[]>> = {
+  domain: [],
+  contracts: [],
+  'use-cases': ['@nestjs/common', 'node:crypto'],
+};
+
+const ALLOWED_LAYERS: Record<Layer, readonly Layer[]> = {
+  domain: ['domain'],
+  contracts: ['domain', 'contracts'],
+  'use-cases': ['domain', 'contracts', 'use-cases'],
+  adapters: ['domain', 'contracts', 'use-cases', 'adapters'],
+  root: [...LAYERS, 'root'],
+};
+
+function locate(path: string) {
+  const [area, module, folder, action] = path.split('/');
+  if (area !== 'modules' || !module) return undefined;
+  const layer: Layer = LAYERS.find((name) => name === folder) ?? 'root';
+  return {
+    module,
+    layer,
+    action,
+    isIndex: path === `modules/${module}/index.ts`,
+  };
+}
+
+function checkModuleImport(from: string, to: string): string | undefined {
+  const source = locate(from);
+  const target = locate(to);
+  const isSpec = from.endsWith('.spec.ts');
+
+  if (!source) {
+    if (!target) return undefined;
+    if (!from.startsWith('shared/') && !from.startsWith('config/')) {
+      return target.isIndex ? undefined : 'solo se entra por index.ts';
+    }
+    return 'shared y config no dependen de ningún módulo';
+  }
+
+  const isInner = source.layer === 'domain' || source.layer === 'contracts';
+
+  if (!target) {
+    if (isSpec) return undefined;
+    if (isInner && !COMMON_PIECES.some((piece) => to.startsWith(piece))) {
+      return `${source.layer} solo usa piezas comunes como Money`;
+    }
+    if (
+      source.layer === 'use-cases' &&
+      (to.startsWith('shared/adapters/') || to.startsWith('shared/auth/'))
+    ) {
+      return 'un caso de uso no conoce adaptadores ni HTTP';
+    }
+    return undefined;
+  }
+
+  if (source.module !== target.module) {
+    if (!target.isIndex) return 'solo se entra a otro módulo por su index.ts';
+    return isInner ? `${source.layer} no usa otros módulos` : undefined;
+  }
+
+  if (isSpec) return undefined;
+  if (target.isIndex) return 'un módulo no se importa a sí mismo por index.ts';
+  if (!ALLOWED_LAYERS[source.layer].includes(target.layer)) {
+    return `${source.layer} no puede usar ${target.layer}`;
+  }
+  if (
+    source.layer === 'use-cases' &&
+    target.layer === 'use-cases' &&
+    source.action !== target.action
+  ) {
+    return 'un caso de uso no llama a otro de su módulo';
+  }
+  return undefined;
+}
+
+function checkPackage(from: string, name: string): string | undefined {
+  const source = locate(from);
+  if (!source || from.endsWith('.spec.ts')) return undefined;
+  const allowed = ALLOWED_PACKAGES[source.layer];
+  return allowed && !allowed.includes(name)
+    ? `${source.layer} no puede usar este paquete`
+    : undefined;
+}
+
+export function findViolations(files: readonly SourceFile[]): string[] {
+  return files.flatMap(({ path, imports }) =>
+    imports.flatMap((specifier) => {
+      const isRelative = specifier.startsWith('.');
+      const target = isRelative
+        ? posix.join(posix.dirname(path), specifier).replace(/\.js$/, '.ts')
+        : specifier;
+      const problem = isRelative
+        ? checkModuleImport(path, target)
+        : checkPackage(path, target);
+      return problem ? [`${path} → ${target}: ${problem}`] : [];
+    }),
+  );
+}
+
+export function readSourceFiles(root: string): SourceFile[] {
+  return readdirSync(root, { recursive: true, encoding: 'utf8' })
+    .filter((path) => path.endsWith('.ts'))
+    .map((path) => ({
+      path: path.replaceAll('\\', '/'),
+      imports: ts
+        .preProcessFile(readFileSync(join(root, path), 'utf8'))
+        .importedFiles.map(({ fileName }) => fileName),
+    }));
+}

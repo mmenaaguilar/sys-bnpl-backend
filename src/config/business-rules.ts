@@ -1,0 +1,27 @@
+import { Money } from '../shared/money/money.js';
+
+/**
+ * Valores configurables del negocio. Un cambio solo afecta a compras nuevas:
+ * cada crédito guarda una copia de sus condiciones al crearse.
+ */
+export const businessRules = {
+  credit: {
+    /** Días desde la compra en que vence cada cuota. */
+    installmentDueDays: [0, 15, 30, 45],
+    lateFeePerInstallment: Money.of(5_00, 'PEN'),
+    maxLateFeePerCredit: Money.of(15_00, 'PEN'),
+    /** Días de atraso tras los que el crédito se registra como pérdida. */
+    writeOffAfterDays: 60,
+    reminderDaysBefore: 3,
+  },
+  newCustomer: {
+    creditLimit: Money.of(300_00, 'PEN'),
+    maxActivePurchases: 1,
+  },
+  merchant: {
+    commissionPercent: 8,
+  },
+  payment: {
+    attemptWindowMinutes: 10,
+  },
+} as const;
