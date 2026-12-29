@@ -37,6 +37,7 @@ export class AuthController {
     await this.auth.requestCode(readText(body, 'email'));
   }
 
+  /** Con `code` o con `password`. */
   @Public()
   @Post('session')
   @HttpCode(200)
@@ -46,10 +47,14 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response,
   ) {
     assertOwnOrigin(request);
-    const { token, expiresAt, account } = await this.auth.signInWithCode(
-      readText(body, 'email'),
-      readText(body, 'code').replace(/\s/g, ''),
-    );
+    const email = readText(body, 'email');
+    const isPassword = body !== null && Object.hasOwn(Object(body), 'password');
+    const { token, expiresAt, account } = isPassword
+      ? await this.auth.signInWithPassword(email, readText(body, 'password'))
+      : await this.auth.signInWithCode(
+          email,
+          readText(body, 'code').replace(/\s/g, ''),
+        );
     response.cookie(SESSION_COOKIE, token, {
       ...sessionCookieOptions(),
       expires: expiresAt,
@@ -76,6 +81,16 @@ export class AuthController {
       name: readText(body, 'name'),
       dni: readText(body, 'dni'),
     });
+  }
+
+  @AllowRoles('customer', 'admin')
+  @Post('password')
+  @HttpCode(200)
+  changePassword(@Req() request: Request, @Body() body: unknown) {
+    return this.auth.changePassword(
+      readSessionCookie(request) ?? '',
+      readText(body, 'password'),
+    );
   }
 
   /** También sirve si la sesión ya venció. */

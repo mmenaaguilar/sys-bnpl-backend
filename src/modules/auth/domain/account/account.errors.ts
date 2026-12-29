@@ -14,6 +14,14 @@ export class ProfileAlreadyCompletedError extends DomainError {
   }
 }
 
+export class WeakPasswordError extends DomainError {}
+
+export class RecentSignInRequiredError extends DomainError {
+  constructor() {
+    super('Por seguridad, sal y vuelve a entrar para cambiar tu contraseña.');
+  }
+}
+
 export class DniAlreadyUsedError extends DomainError {
   constructor() {
     super('Ese DNI ya tiene una cuenta. Entra con el correo que usaste antes.');

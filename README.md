@@ -46,7 +46,7 @@ npm run build
 
 ## Acceso
 
-- **Clientes y administradores:** entran con un código de un solo uso que llega a su correo. La sesión va en una cookie `HttpOnly` y se puede anular al instante.
+- **Clientes y administradores:** entran con un código de un solo uso que llega a su correo o, si la crearon, con su contraseña. Quien la olvida entra con un código y crea otra. La sesión va en una cookie `HttpOnly` y se puede anular al instante.
 - **Administrador:** solo el correo de `ADMIN_EMAIL`, si se configura antes de que entre por primera vez.
 - **Tiendas:** su servidor envía su clave en `x-merchant-key`.
 - **Clientes de prueba:** `ana@example.com`, `luis@example.com` y `rosa@example.com`, solo con `NODE_ENV=development`.
@@ -61,7 +61,8 @@ En desarrollo, si falta la clave o Resend no acepta el envío, el código aparec
 ## Rutas
 
 - `POST /auth/code`: envía un código al correo. Cuerpo: `{ "email": "..." }`.
-- `POST /auth/session`: entra con el código y abre la sesión. Cuerpo: `{ "email": "...", "code": "..." }`.
+- `POST /auth/session`: entra con el código o la contraseña y abre la sesión. Cuerpo: `{ "email": "...", "code": "..." }` o `{ "email": "...", "password": "..." }`.
+- `POST /auth/password`: crea o cambia la contraseña, hasta 15 minutos después de entrar. Cierra las demás sesiones. Cuerpo: `{ "password": "..." }`.
 - `GET /auth/me`: quién tiene la sesión abierta. Con el rol `newcomer` aún faltan sus datos.
 - `POST /auth/profile`: completa nombre y DNI, una sola vez. Cuerpo: `{ "name": "...", "dni": "..." }`.
 - `POST /auth/sign-out`: cierra la sesión.

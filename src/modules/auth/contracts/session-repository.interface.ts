@@ -6,4 +6,6 @@ export interface SessionRepository {
   add(session: Session): Promise<void>;
   find(tokenHash: string): Promise<Session | undefined>;
   delete(tokenHash: string): Promise<void>;
+  /** Cierra las demás sesiones de una cuenta. */
+  deleteOthers(accountId: string, keptTokenHash: string): Promise<void>;
 }

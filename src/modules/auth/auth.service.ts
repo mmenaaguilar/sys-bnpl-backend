@@ -23,6 +23,10 @@ import {
   type LoginCodeSender,
 } from './contracts/login-code-sender.interface.js';
 import {
+  PASSWORD_ATTEMPTS_REPOSITORY,
+  type PasswordAttemptsRepository,
+} from './contracts/password-attempts-repository.interface.js';
+import {
   SECRET_HASHER,
   type SecretHasher,
 } from './contracts/secret-hasher.interface.js';
@@ -30,7 +34,10 @@ import {
   SESSION_REPOSITORY,
   type SessionRepository,
 } from './contracts/session-repository.interface.js';
-import { DniAlreadyUsedError } from './domain/account/account.errors.js';
+import {
+  DniAlreadyUsedError,
+  RecentSignInRequiredError,
+} from './domain/account/account.errors.js';
 import type {
   AccountSummary,
   Profile,
@@ -38,8 +45,17 @@ import type {
 import { Account } from './domain/account/account.js';
 import { InvalidLoginCodeError } from './domain/login-code/login-code.errors.js';
 import { LoginCode } from './domain/login-code/login-code.js';
+import type { Session } from './domain/session/session.model.js';
+import { InvalidCredentialsError } from './domain/password-attempts/password-attempts.errors.js';
+import { PasswordAttempts } from './domain/password-attempts/password-attempts.js';
 
-const { loginCode, sessionHours } = businessRules.access;
+const {
+  loginCode,
+  password: passwordRules,
+  passwordAttempts,
+  passwordChangeMinutes,
+  sessionHours,
+} = businessRules.access;
 
 export interface SignIn {
   /** Valor secreto de la cookie. Solo se conoce en este momento. */
@@ -57,6 +73,8 @@ export class AuthService {
   constructor(
     @Inject(ACCOUNT_REPOSITORY) private readonly accounts: AccountRepository,
     @Inject(LOGIN_CODE_REPOSITORY) private readonly codes: LoginCodeRepository,
+    @Inject(PASSWORD_ATTEMPTS_REPOSITORY)
+    private readonly attempts: PasswordAttemptsRepository,
     @Inject(SESSION_REPOSITORY) private readonly sessions: SessionRepository,
     @Inject(LOGIN_CODE_SENDER) private readonly sender: LoginCodeSender,
     @Inject(SECRET_HASHER) private readonly hasher: SecretHasher,
@@ -93,6 +111,60 @@ export class AuthService {
     });
   }
 
+  /** Tarda y responde igual tenga o no cuenta ese correo. */
+  async signInWithPassword(
+    rawEmail: string,
+    password: string,
+  ): Promise<SignIn> {
+    const email = Account.normalizeEmail(rawEmail);
+    const hash = await this.unitOfWork.run(async () => {
+      const attempts =
+        (await this.attempts.findByEmail(email)) ?? PasswordAttempts.for(email);
+      attempts.start(this.clock.now(), passwordAttempts);
+      await this.attempts.save(attempts);
+      const account = await this.accounts.findByEmail(email);
+      return account?.toData().passwordHash;
+    });
+    if (!(await this.hasher.matches(password, hash ?? ''))) {
+      throw new InvalidCredentialsError();
+    }
+    return this.unitOfWork.run(async () => {
+      const account = await this.accounts.findByEmail(email);
+      if (!account || account.toData().passwordHash !== hash) {
+        throw new InvalidCredentialsError();
+      }
+      const attempts = await this.attempts.findByEmail(email);
+      attempts?.clear();
+      if (attempts) await this.attempts.save(attempts);
+      return this.openSession(account);
+    });
+  }
+
+  /**
+   * Crea o cambia la contraseña y cierra las demás sesiones. Exige haber
+   * entrado hace poco, por si alguien encuentra la sesión abierta.
+   */
+  async changePassword(
+    token: string,
+    password: string,
+  ): Promise<AccountSummary> {
+    const tokenHash = hashToken(token);
+    const { accountId } = await this.findRecentSession(tokenHash);
+    (await this.findAccount(accountId)).assertStrongPassword(
+      password,
+      passwordRules,
+    );
+    const passwordHash = await this.hasher.hash(password);
+    return this.unitOfWork.run(async () => {
+      await this.findRecentSession(tokenHash);
+      const account = await this.findAccount(accountId);
+      account.changePassword(passwordHash);
+      await this.accounts.save(account);
+      await this.sessions.deleteOthers(accountId, tokenHash);
+      return account.summary();
+    });
+  }
+
   /** Devuelve `undefined` si la sesión no existe, venció o se cerró. */
   async findSession(token: string): Promise<AccountSummary | undefined> {
     const session = await this.sessions.find(hashToken(token));
@@ -107,8 +179,7 @@ export class AuthService {
   /** Un DNI solo puede tener una cuenta: así nadie obtiene dos cupos. */
   completeProfile(id: string, profile: Profile): Promise<AccountSummary> {
     return this.unitOfWork.run(async () => {
-      const account = await this.accounts.findById(id);
-      if (!account) throw new Error(`No existe la cuenta ${id}.`);
+      const account = await this.findAccount(id);
       account.completeProfile(profile);
       const { dni = '' } = account.toData().profile ?? {};
       if (await this.accounts.findByDni(dni)) throw new DniAlreadyUsedError();
@@ -119,6 +190,21 @@ export class AuthService {
 
   async signOut(token: string): Promise<void> {
     await this.sessions.delete(hashToken(token));
+  }
+
+  private async findAccount(id: string): Promise<Account> {
+    const account = await this.accounts.findById(id);
+    if (!account) throw new Error(`No existe la cuenta ${id}.`);
+    return account;
+  }
+
+  private async findRecentSession(tokenHash: string): Promise<Session> {
+    const session = await this.sessions.find(tokenHash);
+    const limit = this.clock.now().getTime() - passwordChangeMinutes * 60_000;
+    if (!session || session.openedAt.getTime() <= limit) {
+      throw new RecentSignInRequiredError();
+    }
+    return session;
   }
 
   /** Se guarda antes de comparar, para que un fallo también cuente. */
@@ -147,10 +233,12 @@ export class AuthService {
   private async openSession(account: Account): Promise<SignIn> {
     const token = randomBytes(32).toString('base64url');
     const hours = sessionHours[account.toData().role];
-    const expiresAt = new Date(this.clock.now().getTime() + hours * 3_600_000);
+    const openedAt = this.clock.now();
+    const expiresAt = new Date(openedAt.getTime() + hours * 3_600_000);
     await this.sessions.add({
       tokenHash: hashToken(token),
       accountId: account.id,
+      openedAt,
       expiresAt,
     });
     return { token, expiresAt, account: account.summary() };

@@ -2,11 +2,13 @@ import {
   InvalidEmailError,
   InvalidProfileError,
   ProfileAlreadyCompletedError,
+  WeakPasswordError,
 } from './account.errors.js';
 import type {
   AccountData,
   AccountSummary,
   NewAccount,
+  PasswordRules,
   Profile,
 } from './account.model.js';
 
@@ -57,14 +59,35 @@ export class Account {
     this.data = { ...this.data, profile: { name: cleanName, dni: dni.trim() } };
   }
 
+  /** Una frase larga protege más que una palabra corta con símbolos. */
+  assertStrongPassword(password: string, rules: PasswordRules): void {
+    const { minLength, maxLength } = rules;
+    if (password.length < minLength || password.length > maxLength) {
+      throw new WeakPasswordError(
+        `Usa entre ${minLength} y ${maxLength} caracteres. Puede ser una frase.`,
+      );
+    }
+    const isPredictable =
+      new Set(password).size < 5 ||
+      password.toLowerCase().includes(this.data.email);
+    if (isPredictable) {
+      throw new WeakPasswordError('Esa contraseña es fácil de adivinar.');
+    }
+  }
+
+  changePassword(passwordHash: string): void {
+    this.data = { ...this.data, passwordHash };
+  }
+
   summary(): AccountSummary {
-    const { id, email, role, profile } = this.data;
+    const { id, email, role, profile, passwordHash } = this.data;
     const isNewcomer = role === 'customer' && !profile;
     return {
       id,
       email,
       name: profile?.name,
       role: isNewcomer ? 'newcomer' : role,
+      hasPassword: Boolean(passwordHash),
     };
   }
 
