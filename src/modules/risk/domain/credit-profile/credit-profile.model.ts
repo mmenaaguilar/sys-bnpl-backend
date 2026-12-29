@@ -79,6 +79,8 @@ export interface CreditProfileData {
 /** Lo que un cliente puede ver de su perfil. */
 export interface CreditProfileSummary {
   readonly points: number;
+  /** Total mínimo para que una compra dé puntos. */
+  readonly minimumPurchase: Money;
   readonly creditLimit: Money;
   readonly availableLimit: Money;
   readonly activePurchases: number;

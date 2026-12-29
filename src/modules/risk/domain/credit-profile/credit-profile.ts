@@ -175,6 +175,7 @@ export class CreditProfile {
       : 0;
     return {
       points,
+      minimumPurchase: policy.points.minimumPurchase,
       creditLimit,
       availableLimit: this.availableWithin(creditLimit),
       activePurchases: this.reservations.size,
