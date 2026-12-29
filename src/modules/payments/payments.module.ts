@@ -16,6 +16,7 @@ import { PaymentGatewaysRegistry } from './adapters/payment-gateways.registry.js
 import { PaypalGateway } from './adapters/paypal/paypal.gateway.js';
 import { SimulatedController } from './adapters/simulated/simulated.controller.js';
 import { SimulatedGateway } from './adapters/simulated/simulated.gateway.js';
+import { StripeGateway } from './adapters/stripe/stripe.gateway.js';
 import { EXCHANGE_RATES } from './contracts/exchange-rates.interface.js';
 import { PAYMENT_GATEWAYS } from './contracts/payment-gateway.interface.js';
 import { PAYMENT_REPOSITORY } from './contracts/payment-repository.interface.js';
@@ -49,7 +50,7 @@ import { VerifyPendingAttempts } from './use-cases/verify-pending-attempts/verif
     {
       provide: PAYMENT_GATEWAYS,
       useFactory: (simulated: SimulatedGateway, clock: Clock) => {
-        const { mercadoPago, paypal } = environment;
+        const { mercadoPago, paypal, stripe } = environment;
         return new PaymentGatewaysRegistry([
           simulated,
           ...(mercadoPago
@@ -62,6 +63,9 @@ import { VerifyPendingAttempts } from './use-cases/verify-pending-attempts/verif
             : []),
           ...(paypal
             ? [new PaypalGateway({ ...paypal, now: () => clock.now() })]
+            : []),
+          ...(stripe
+            ? [new StripeGateway({ ...stripe, now: () => clock.now() })]
             : []),
         ]);
       },

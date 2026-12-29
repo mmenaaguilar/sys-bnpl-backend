@@ -30,6 +30,14 @@ describe('PaymentsModule', () => {
     );
   });
 
+  it('ofrece Stripe solo si está configurado', async () => {
+    vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_clave');
+    expect((await gatewaysWith('')).list()).toEqual(['simulated', 'stripe']);
+
+    vi.stubEnv('STRIPE_SECRET_KEY', '');
+    expect((await gatewaysWith('')).list()).toEqual(['simulated']);
+  });
+
   it('ofrece PayPal solo si está configurado', async () => {
     vi.stubEnv('PAYPAL_CLIENT_ID', 'cliente');
     vi.stubEnv('PAYPAL_CLIENT_SECRET', 'secreto');

@@ -18,6 +18,14 @@ export const environment = {
       ? { clientId, clientSecret, webhookId }
       : undefined;
   },
+  /** Claves de Stripe, o `undefined` si no está configurado. */
+  get stripe() {
+    const {
+      STRIPE_SECRET_KEY: secretKey,
+      STRIPE_WEBHOOK_SECRET: webhookSecret,
+    } = process.env;
+    return secretKey ? { secretKey, webhookSecret } : undefined;
+  },
   /** Claves de Mercado Pago, o `undefined` si no está configurado. */
   get mercadoPago() {
     const {

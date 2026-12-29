@@ -1,5 +1,6 @@
 import { createMercadoPago } from '../../../../test/mercado-pago.fixture.js';
 import { createPaypal } from '../../../../test/paypal.fixture.js';
+import { createStripe } from '../../../../test/stripe.fixture.js';
 import { Money } from '../../../kernel/money/money.js';
 import type {
   PaymentGateway,
@@ -52,6 +53,22 @@ const cases: GatewayCase[] = [
           rawBody: Buffer.from(
             JSON.stringify({ type: 'order', data: { id: 'ORDTST2' } }),
           ),
+        }),
+        disconnect,
+      };
+    },
+  },
+  {
+    name: 'stripe',
+    create: () => {
+      const { gateway, pay, webhook, disconnect } = createStripe();
+      return {
+        gateway,
+        pay: (code) => pay(code),
+        webhook: (code) => webhook(code),
+        alter: (request) => ({
+          ...request,
+          rawBody: Buffer.concat([request.rawBody, Buffer.from(' ')]),
         }),
         disconnect,
       };
