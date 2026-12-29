@@ -44,4 +44,11 @@ export class LoginCodePostgresRepository implements LoginCodeRepository {
       })
     );
   }
+
+  async deleteExpired(until: Date): Promise<void> {
+    await this.database.query(
+      `DELETE FROM auth.login_codes WHERE expires_at <= $1`,
+      [until],
+    );
+  }
 }

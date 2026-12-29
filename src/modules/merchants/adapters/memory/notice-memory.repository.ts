@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { pageOf } from '../../../../infrastructure/adapters/memory.page.js';
 import { MemoryUnitOfWork } from '../../../../infrastructure/adapters/memory.unit-of-work.js';
+import type { Page } from '../../../../kernel/batches.js';
 import type { NoticeRepository } from '../../contracts/notice-repository.interface.js';
 import type { NoticeData } from '../../domain/notice/notice.model.js';
 import { Notice } from '../../domain/notice/notice.js';
@@ -19,9 +21,18 @@ export class NoticeMemoryRepository implements NoticeRepository {
     this.notices.set(notice.id, notice.toData());
   }
 
-  async findUndelivered(): Promise<Notice[]> {
-    return [...this.notices.values()]
-      .filter(({ deliveredAt }) => !deliveredAt)
-      .map((data) => Notice.restore(data));
+  async findById(id: string): Promise<Notice | undefined> {
+    const data = this.notices.get(id);
+    return data && Notice.restore(data);
+  }
+
+  async findDue(now: Date, maxFailures: number, page: Page): Promise<string[]> {
+    const due = [...this.notices.values()].filter((data) =>
+      Notice.restore(data).isDue(now, maxFailures),
+    );
+    return pageOf(
+      due.map(({ id }) => id),
+      page,
+    );
   }
 }

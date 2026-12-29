@@ -48,4 +48,11 @@ export class SessionPostgresRepository implements SessionRepository {
       [accountId, keptTokenHash],
     );
   }
+
+  async deleteExpired(until: Date): Promise<void> {
+    await this.database.query(
+      `DELETE FROM auth.sessions WHERE expires_at <= $1`,
+      [until],
+    );
+  }
 }

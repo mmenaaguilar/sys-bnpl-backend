@@ -89,7 +89,7 @@ ALTER TABLE ONLY merchants.settlements
 ALTER TABLE ONLY merchants.settlements
     ADD CONSTRAINT settlements_pkey PRIMARY KEY (id);
 
-CREATE INDEX notices_sequence_idx ON merchants.notices USING btree (sequence) WHERE (delivered_at IS NULL);
+CREATE INDEX notices_to_send ON merchants.notices USING btree (next_attempt_at) WHERE (delivered_at IS NULL);
 
 CREATE INDEX settlements_merchant_id_sequence_idx ON merchants.settlements USING btree (merchant_id, sequence);
 

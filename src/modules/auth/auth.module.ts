@@ -11,6 +11,7 @@ import { GoogleIdentityProvider } from './adapters/google/google-identity.provid
 import { AuthController } from './adapters/http/auth.controller.js';
 import { GoogleController } from './adapters/http/google.controller.js';
 import { SessionAuthenticator } from './adapters/http/session.authenticator.js';
+import { AuthJobs } from './adapters/jobs/auth.jobs.js';
 import { AccountMemoryRepository } from './adapters/memory/account-memory.repository.js';
 import { LoginCodeMemoryRepository } from './adapters/memory/login-code-memory.repository.js';
 import { PasswordAttemptsMemoryRepository } from './adapters/memory/password-attempts-memory.repository.js';
@@ -34,6 +35,7 @@ import { SESSION_REPOSITORY } from './contracts/session-repository.interface.js'
   providers: [
     AuthService,
     SessionAuthenticator,
+    AuthJobs,
     persisted(
       ACCOUNT_REPOSITORY,
       AccountMemoryRepository,

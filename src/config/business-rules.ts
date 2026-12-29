@@ -15,8 +15,6 @@ export const businessRules = {
     reminderDaysBefore: 3,
     /** Minutos para pagar la primera cuota antes de anular el crédito. */
     firstPaymentWindowMinutes: 60,
-    /** Días en que se siguen buscando cobros tardíos de un crédito cerrado. */
-    latePaymentSearchDays: 7,
   },
   customer: {
     points: {

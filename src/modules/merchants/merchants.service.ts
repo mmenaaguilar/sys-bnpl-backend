@@ -18,6 +18,7 @@ import {
   UNIT_OF_WORK,
   type UnitOfWork,
 } from '../../infrastructure/contracts/unit-of-work.interface.js';
+import { processInBatches } from '../../kernel/batches.js';
 import { AccountingService, type JournalLine } from '../accounting/index.js';
 import {
   MERCHANT_REPOSITORY,
@@ -168,11 +169,15 @@ export class MerchantsService {
 
   /** Envía los avisos que ya toca enviar. Un fallo se reintenta más tarde. */
   async sendPendingNotices(): Promise<void> {
-    for (const notice of await this.notices.findUndelivered()) {
-      if (!notice.isDue(this.clock.now(), maxNoticeFailures)) continue;
-      const merchant = await this.merchants.findById(notice.merchantId);
-      if (merchant) await this.sendNotice(merchant, notice);
-    }
+    await processInBatches(
+      (page) => this.notices.findDue(this.clock.now(), maxNoticeFailures, page),
+      async (id) => {
+        const notice = await this.notices.findById(id);
+        const merchant =
+          notice && (await this.merchants.findById(notice.merchantId));
+        if (merchant) await this.sendNotice(merchant, notice);
+      },
+    );
   }
 
   getSettlements(merchantId: string): Promise<Settlement[]> {

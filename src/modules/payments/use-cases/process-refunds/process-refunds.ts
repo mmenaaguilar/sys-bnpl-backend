@@ -16,6 +16,7 @@ import {
   UNIT_OF_WORK,
   type UnitOfWork,
 } from '../../../../infrastructure/contracts/unit-of-work.interface.js';
+import { processInBatches } from '../../../../kernel/batches.js';
 import {
   PAYMENT_GATEWAYS,
   type PaymentGateways,
@@ -32,6 +33,7 @@ import type { RefundResult } from '../../domain/refund/refund.model.js';
 import type { Refund } from '../../domain/refund/refund.js';
 
 const { maxRefundFailures } = businessRules.payment;
+const SIMULTANEOUS_REFUNDS = 5;
 
 /** Envía los reembolsos pendientes y reintenta los fallidos. */
 @Injectable()
@@ -49,13 +51,17 @@ export class ProcessRefunds {
 
   /** El fallo de un reembolso no detiene los demás. */
   async execute(): Promise<void> {
-    for (const { id } of await this.refunds.findUnfinished()) {
-      try {
-        await this.process(id);
-      } catch (error) {
-        this.logger.error(`No se pudo procesar el reembolso ${id}`, error);
-      }
-    }
+    await processInBatches(
+      (page) => this.refunds.findToSend(maxRefundFailures, page),
+      async (id) => {
+        try {
+          await this.process(id);
+        } catch (error) {
+          this.logger.error(`No se pudo procesar el reembolso ${id}`, error);
+        }
+      },
+      SIMULTANEOUS_REFUNDS,
+    );
   }
 
   private async process(id: string): Promise<void> {

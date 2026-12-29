@@ -52,11 +52,13 @@ ALTER TABLE ONLY credits.credits
 ALTER TABLE ONLY credits.installments
     ADD CONSTRAINT installments_pkey PRIMARY KEY (credit_id, number);
 
-CREATE INDEX credits_closed_at_idx ON credits.credits USING btree (closed_at) WHERE (closed_at IS NOT NULL);
+CREATE INDEX credits_active ON credits.credits USING btree (sequence) WHERE (status = ANY (ARRAY['active'::text, 'overdue'::text]));
 
 CREATE INDEX credits_customer_id_sequence_idx ON credits.credits USING btree (customer_id, sequence);
 
-CREATE INDEX credits_sequence_idx ON credits.credits USING btree (sequence) WHERE (status = ANY (ARRAY['pending'::text, 'active'::text, 'overdue'::text, 'written-off'::text]));
+CREATE INDEX credits_not_started ON credits.credits USING btree (created_at) WHERE (status = 'pending'::text);
+
+CREATE INDEX installments_unpaid ON credits.installments USING btree (due_at) WHERE (status = ANY (ARRAY['pending'::text, 'overdue'::text]));
 
 ALTER TABLE ONLY credits.installments
     ADD CONSTRAINT installments_credit_id_fkey FOREIGN KEY (credit_id) REFERENCES credits.credits(id);

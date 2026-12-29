@@ -1,9 +1,11 @@
+import type { Page } from '../../../kernel/batches.js';
 import type { Notice } from '../domain/notice/notice.js';
 
 export const NOTICE_REPOSITORY = Symbol('NoticeRepository');
 
 export interface NoticeRepository {
   save(notice: Notice): Promise<void>;
-  /** Todos los que no se han entregado. */
-  findUndelivered(): Promise<Notice[]>;
+  findById(id: string): Promise<Notice | undefined>;
+  /** Los `id` sin entregar que ya toca enviar. */
+  findDue(now: Date, maxFailures: number, page: Page): Promise<string[]>;
 }

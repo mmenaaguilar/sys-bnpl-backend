@@ -5,6 +5,11 @@ export {
   RequestRefund,
   type RequestRefundInput,
 } from './use-cases/request-refund/request-refund.js';
+export { DeliverResults } from './use-cases/deliver-results/deliver-results.js';
+export type {
+  CompletedRefund,
+  ConfirmedPayment,
+} from './use-cases/deliver-results/deliver-results.model.js';
 export { GetPaymentHistory } from './use-cases/get-payment-history/get-payment-history.js';
 export type { PaymentHistory } from './use-cases/get-payment-history/get-payment-history.model.js';
 export type { ChargeOutcome } from './domain/payment/payment.model.js';

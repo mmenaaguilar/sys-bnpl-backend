@@ -200,7 +200,12 @@ describe('Persistencia en PostgreSQL', () => {
       expect((await payments.findByAttempt('attempt-1'))?.toData()).toEqual(
         payment.toData(),
       );
-      expect(await payments.findWithOpenAttempt()).toHaveLength(1);
+      const page = { after: '', limit: 10 };
+      const expiresAt = new Date(now.getTime() + 600_000);
+      expect(await payments.findToVerify(now, page)).toEqual([]);
+      expect(await payments.findToVerify(expiresAt, page)).toEqual([
+        'installment:c:1',
+      ]);
     } finally {
       await database.onApplicationShutdown();
     }

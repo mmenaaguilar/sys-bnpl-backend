@@ -11,8 +11,9 @@ interface Transaction {
 
 const MAX_CONNECTIONS = 10;
 const CONNECTION_TIMEOUT_MS = 5_000;
-const MAX_TRIES = 8;
+const MAX_TRIES = 25;
 const RETRY_DELAY_MS = 15;
+const MAX_RETRY_DELAY_MS = 400;
 
 /**
  * Dos unidades chocaron: conflicto de lectura y escritura, espera cruzada o
@@ -67,7 +68,11 @@ export class PostgresDatabase implements UnitOfWork, OnApplicationShutdown {
         return await this.execute(work);
       } catch (error) {
         if (attempt === MAX_TRIES || !isCollision(error)) throw error;
-        const delay = Math.random() * RETRY_DELAY_MS * 2 ** attempt;
+        const longest = Math.min(
+          RETRY_DELAY_MS * 2 ** attempt,
+          MAX_RETRY_DELAY_MS,
+        );
+        const delay = Math.random() * longest;
         await new Promise((resolve) => setTimeout(resolve, delay));
       }
     }

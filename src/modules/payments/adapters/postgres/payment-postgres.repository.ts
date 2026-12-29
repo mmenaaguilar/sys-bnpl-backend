@@ -4,6 +4,7 @@ import {
   optionalDate,
   toMoney,
 } from '../../../../infrastructure/adapters/postgres/rows.js';
+import type { Page } from '../../../../kernel/batches.js';
 import type { PaymentRepository } from '../../contracts/payment-repository.interface.js';
 import { ExchangeRate } from '../../domain/payment/exchange-rate.js';
 import type {
@@ -37,6 +38,7 @@ interface PaymentRow {
   readonly currency: string;
   readonly return_url: string;
   readonly paid_by: string | null;
+  readonly applied_at: Date | null;
   readonly attempts: readonly AttemptRow[];
 }
 
@@ -49,12 +51,14 @@ export class PaymentPostgresRepository implements PaymentRepository {
     await this.database.run(async () => {
       await this.database.query(
         `INSERT INTO payments.payments
-           (reference, customer_id, amount_cents, currency, return_url, paid_by)
-         VALUES ($1, $2, $3, $4, $5, $6)
+           (reference, customer_id, amount_cents, currency, return_url, paid_by,
+            applied_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
          ON CONFLICT (reference) DO UPDATE SET
            amount_cents = excluded.amount_cents,
            currency = excluded.currency,
-           paid_by = excluded.paid_by`,
+           paid_by = excluded.paid_by,
+           applied_at = excluded.applied_at`,
         [
           data.reference,
           data.customerId,
@@ -62,6 +66,7 @@ export class PaymentPostgresRepository implements PaymentRepository {
           data.amount.currency,
           data.returnUrl,
           data.paidBy,
+          data.appliedAt,
         ],
       );
       await this.database.query(
@@ -100,11 +105,26 @@ export class PaymentPostgresRepository implements PaymentRepository {
     return payment;
   }
 
-  findWithOpenAttempt(): Promise<Payment[]> {
-    return this.findWhere(
-      `reference IN (SELECT reference FROM payments.attempts
-                     WHERE status IN ('created', 'processing', 'uncertain'))`,
+  async findToVerify(now: Date, page: Page): Promise<string[]> {
+    const rows = await this.database.query<{ reference: string }>(
+      `SELECT reference FROM payments.attempts
+       WHERE status IN ('created', 'processing', 'uncertain')
+         AND (status = 'uncertain' OR expires_at <= $1)
+         AND reference > $2
+       ORDER BY reference LIMIT $3`,
+      [now, page.after, page.limit],
     );
+    return rows.map(({ reference }) => reference);
+  }
+
+  async findToApply(page: Page): Promise<string[]> {
+    const rows = await this.database.query<{ reference: string }>(
+      `SELECT reference FROM payments.payments
+       WHERE paid_by IS NOT NULL AND applied_at IS NULL AND reference > $1
+       ORDER BY reference LIMIT $2`,
+      [page.after, page.limit],
+    );
+    return rows.map(({ reference }) => reference);
   }
 
   private async findWhere(
@@ -126,6 +146,7 @@ export class PaymentPostgresRepository implements PaymentRepository {
         amount: toMoney(row.amount_cents, row.currency),
         returnUrl: row.return_url,
         paidBy: optional(row.paid_by),
+        appliedAt: optional(row.applied_at),
         attempts: row.attempts.map(toAttempt),
       }),
     );

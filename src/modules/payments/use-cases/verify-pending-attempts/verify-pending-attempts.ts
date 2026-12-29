@@ -17,6 +17,7 @@ import {
   UNIT_OF_WORK,
   type UnitOfWork,
 } from '../../../../infrastructure/contracts/unit-of-work.interface.js';
+import { processInBatches } from '../../../../kernel/batches.js';
 import {
   PAYMENT_GATEWAYS,
   type PaymentGateways,
@@ -30,6 +31,8 @@ import {
   type RefundRepository,
 } from '../../contracts/refund-repository.interface.js';
 import type { PaymentAttemptData } from '../../domain/payment/payment.model.js';
+
+const SIMULTANEOUS_CHECKS = 5;
 
 /** Consulta los intentos inciertos y cierra los que vencieron. */
 @Injectable()
@@ -48,19 +51,20 @@ export class VerifyPendingAttempts {
 
   /** El fallo de un intento no detiene la revisión de los demás. */
   async execute(): Promise<void> {
-    for (const { openAttempt } of await this.payments.findWithOpenAttempt()) {
-      if (!openAttempt) continue;
-      const isExpired = this.clock.now() >= openAttempt.expiresAt;
-      if (!isExpired && openAttempt.status !== 'uncertain') continue;
-      try {
-        await this.verify(openAttempt, isExpired);
-      } catch (error) {
-        this.logger.error(
-          `No se pudo verificar el intento ${openAttempt.id}`,
-          error,
-        );
-      }
-    }
+    await processInBatches(
+      (page) => this.payments.findToVerify(this.clock.now(), page),
+      async (reference) => {
+        try {
+          const payment = await this.payments.findByReference(reference);
+          const attempt = payment?.openAttempt;
+          if (!attempt) return;
+          await this.verify(attempt, this.clock.now() >= attempt.expiresAt);
+        } catch (error) {
+          this.logger.error(`No se pudo verificar el pago ${reference}`, error);
+        }
+      },
+      SIMULTANEOUS_CHECKS,
+    );
   }
 
   /**

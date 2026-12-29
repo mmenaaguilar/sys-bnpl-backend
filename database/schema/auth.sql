@@ -62,7 +62,11 @@ ALTER TABLE ONLY auth.password_attempts
 ALTER TABLE ONLY auth.sessions
     ADD CONSTRAINT sessions_pkey PRIMARY KEY (token_hash);
 
+CREATE INDEX login_codes_expires_at_idx ON auth.login_codes USING btree (expires_at);
+
 CREATE INDEX sessions_account_id_idx ON auth.sessions USING btree (account_id);
+
+CREATE INDEX sessions_expires_at_idx ON auth.sessions USING btree (expires_at);
 
 ALTER TABLE ONLY auth.identities
     ADD CONSTRAINT identities_account_id_fkey FOREIGN KEY (account_id) REFERENCES auth.accounts(id);

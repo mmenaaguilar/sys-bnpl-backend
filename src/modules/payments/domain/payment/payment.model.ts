@@ -47,6 +47,8 @@ export interface PaymentData extends NewPayment {
   readonly attempts: readonly PaymentAttemptData[];
   /** Intento que pagó. */
   readonly paidBy?: string;
+  /** Cuándo lo aplicó quien pidió el cobro. */
+  readonly appliedAt?: Date;
 }
 
 export interface NewAttempt {

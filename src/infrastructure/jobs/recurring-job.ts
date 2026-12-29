@@ -4,7 +4,12 @@ import {
   type OnModuleDestroy,
 } from '@nestjs/common';
 
-/** Tarea que se repite mientras la aplicación está en marcha, sin solaparse. */
+const FIRST_RUN_MS = 60_000;
+
+/**
+ * Tarea que se repite mientras la aplicación está en marcha, sin solaparse.
+ * Empieza un minuto después de arrancar.
+ */
 export abstract class RecurringJob
   implements OnApplicationBootstrap, OnModuleDestroy
 {
@@ -14,11 +19,11 @@ export abstract class RecurringJob
   private isRunning = false;
 
   onApplicationBootstrap(): void {
-    this.timer = setInterval(() => void this.run(), this.intervalMs);
+    this.schedule(FIRST_RUN_MS);
   }
 
   onModuleDestroy(): void {
-    clearInterval(this.timer);
+    clearTimeout(this.timer);
   }
 
   async run(): Promise<void> {
@@ -34,4 +39,11 @@ export abstract class RecurringJob
   }
 
   protected abstract execute(): Promise<void>;
+
+  private schedule(delayMs: number): void {
+    this.timer = setTimeout(() => {
+      this.schedule(this.intervalMs);
+      void this.run();
+    }, delayMs);
+  }
 }
