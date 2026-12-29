@@ -74,6 +74,13 @@ export class ApplyInstallmentPayment {
         credit.id,
         payment.principal,
       );
+      if (credit.isPaidWithoutLateFees()) {
+        await this.risk.completePurchase(
+          credit.customerId,
+          credit.id,
+          credit.total,
+        );
+      }
       await this.recordPayment(reference, amount, payment);
       await this.unblockIfUpToDate(credit.customerId);
     });

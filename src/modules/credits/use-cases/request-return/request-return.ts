@@ -65,6 +65,7 @@ export class RequestReturn {
           result.unpaidPrincipal,
         );
       }
+      await this.risk.revokePurchase(credit.customerId, credit.id);
       await this.merchants.returnOrder(orderId);
       await this.recordRefundsDue(credit.id, result);
       for (const number of result.paidInstallments) {

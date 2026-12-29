@@ -71,6 +71,58 @@ describe('Recorrido de una compra en cuotas', () => {
     expect((await assess(300_00)).approved).toBe(true);
   });
 
+  const payAll = async (creditId: string) => {
+    for (const number of [1, 2, 3, 4]) await t.payInstallment(creditId, number);
+  };
+
+  it('cumplir una compra permite tener dos a la vez y S/ 500 en total', async () => {
+    const first = await t.requestCredit();
+    await payAll(first.creditId);
+    await t.requestCredit('ana', 300_00);
+    await expect(t.requestCredit('ana', 200_01)).rejects.toThrow('límite');
+    await t.requestCredit('ana', 150_00);
+
+    expect(await assess(50_00)).toMatchObject({
+      reason: 'too-many-active-purchases',
+      availableLimit: pen(50_00),
+    });
+  });
+
+  it('cumplir tres compras sube el cupo a S/ 800', async () => {
+    for (let time = 0; time < 3; time++) {
+      await payAll((await t.requestCredit('ana', 100_00)).creditId);
+    }
+
+    expect((await assess(800_00)).approved).toBe(true);
+    expect((await assess(800_01)).approved).toBe(false);
+  });
+
+  it('una compra con mora o menor de S/ 100 no sube el nivel', async () => {
+    await payAll((await t.requestCredit('ana', 99_99)).creditId);
+    expect(await assess()).toMatchObject({ availableLimit: pen(300_00) });
+
+    const { creditId } = await t.requestCredit();
+    await t.payInstallment(creditId, 1);
+    t.advanceDays(16);
+    await t.runJobs();
+    for (const number of [2, 3, 4]) await t.payInstallment(creditId, number);
+    expect((await t.creditOf(creditId)).status).toBe('paid');
+    expect(await assess()).toMatchObject({
+      approved: true,
+      availableLimit: pen(300_00),
+    });
+  });
+
+  it('devolver una compra cumplida quita el nivel ganado', async () => {
+    const { orderId, creditId } = await t.requestCredit();
+    await payAll(creditId);
+    expect(await assess()).toMatchObject({ availableLimit: pen(500_00) });
+
+    await requestReturn(orderId);
+    await requestReturn(orderId);
+    expect(await assess()).toMatchObject({ availableLimit: pen(300_00) });
+  });
+
   it('repetir la solicitud devuelve el mismo crédito', async () => {
     const orderId = await t.registerOrder();
     const input = { customerId: 'ana', orderId, acceptsTerms: true };

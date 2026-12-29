@@ -58,6 +58,24 @@ export class RiskService {
     );
   }
 
+  /** Cuenta una compra pagada sin mora, que puede subir el nivel del cliente. */
+  async completePurchase(
+    customerId: string,
+    purchaseId: string,
+    total: Money,
+  ): Promise<void> {
+    await this.change(customerId, (profile) =>
+      profile.completePurchase(purchaseId, total, businessRules.customerLevels),
+    );
+  }
+
+  /** Deja de contar una compra devuelta, lo que puede bajar el nivel. */
+  async revokePurchase(customerId: string, purchaseId: string): Promise<void> {
+    await this.change(customerId, (profile) =>
+      profile.revokePurchase(purchaseId, businessRules.customerLevels),
+    );
+  }
+
   async block(customerId: string, reason: BlockReason): Promise<void> {
     await this.change(customerId, (profile) => profile.block(reason));
   }
@@ -80,7 +98,7 @@ export class RiskService {
   private async findOrCreate(customerId: string): Promise<CreditProfile> {
     return (
       (await this.profiles.findByCustomer(customerId)) ??
-      CreditProfile.create(customerId, businessRules.newCustomer)
+      CreditProfile.create(customerId, businessRules.customerLevels.levels[0])
     );
   }
 }

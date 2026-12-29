@@ -166,6 +166,14 @@ export class Credit {
     );
   }
 
+  /** Terminó de pagarse y ninguna cuota tuvo mora. */
+  isPaidWithoutLateFees(): boolean {
+    return (
+      this.currentStatus === 'paid' &&
+      this.sum(({ lateFee }) => lateFee).isZero()
+    );
+  }
+
   payInstallment(number: number, paid: Money, date: Date): InstallmentPayment {
     if (this.isClosed()) throw new InvalidCreditStateError();
     const activated = this.currentStatus === 'pending';

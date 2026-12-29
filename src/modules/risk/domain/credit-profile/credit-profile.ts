@@ -8,6 +8,7 @@ import type {
   BlockReason,
   CreditProfileData,
   CreditProfileTerms,
+  LevelPolicy,
   RejectionReason,
   RiskAssessment,
 } from './credit-profile.model.js';
@@ -16,16 +17,18 @@ import type {
 export class CreditProfile {
   /** Cupo que ocupa cada compra activa. */
   private readonly reservations: Map<string, Money>;
+  private readonly completedPurchases: Set<string>;
   private blockedBy: BlockReason | undefined;
 
   private constructor(
     readonly customerId: string,
-    private readonly terms: CreditProfileTerms,
+    private terms: CreditProfileTerms,
     data?: CreditProfileData,
   ) {
     this.reservations = new Map(
       data?.reservations.map(({ purchaseId, amount }) => [purchaseId, amount]),
     );
+    this.completedPurchases = new Set(data?.completedPurchases);
     this.blockedBy = data?.blockReason;
   }
 
@@ -46,13 +49,16 @@ export class CreditProfile {
     return this.reservations.size;
   }
 
+  /** Es cero si el nivel bajó y se debe más que el nuevo límite. */
   get availableLimit(): Money {
     const { creditLimit } = this.terms;
     const used = [...this.reservations.values()].reduce(
       (sum, amount) => sum.add(amount),
       Money.zero(creditLimit.currency),
     );
-    return creditLimit.subtract(used);
+    return used.isGreaterThan(creditLimit)
+      ? Money.zero(creditLimit.currency)
+      : creditLimit.subtract(used);
   }
 
   /** Solo consulta: no reserva cupo. */
@@ -97,6 +103,22 @@ export class CreditProfile {
     else this.reservations.set(purchaseId, remaining);
   }
 
+  /** Cuenta una compra pagada sin mora. Repetirlo no cambia nada. */
+  completePurchase(
+    purchaseId: string,
+    total: Money,
+    policy: LevelPolicy,
+  ): void {
+    if (policy.minimumPurchase.isGreaterThan(total)) return;
+    this.completedPurchases.add(purchaseId);
+    this.updateLevel(policy);
+  }
+
+  /** Deja de contar una compra devuelta, si había contado. */
+  revokePurchase(purchaseId: string, policy: LevelPolicy): void {
+    if (this.completedPurchases.delete(purchaseId)) this.updateLevel(policy);
+  }
+
   /** Si ya estaba bloqueado, queda el motivo más reciente. */
   block(reason: BlockReason): void {
     this.blockedBy = reason;
@@ -115,8 +137,19 @@ export class CreditProfile {
         purchaseId,
         amount,
       })),
+      completedPurchases: [...this.completedPurchases],
       blockReason: this.blockedBy,
     };
+  }
+
+  private updateLevel({ levels }: LevelPolicy): void {
+    const reached = levels
+      .filter(
+        ({ completedPurchases }) =>
+          completedPurchases <= this.completedPurchases.size,
+      )
+      .at(-1);
+    if (reached) this.terms = reached;
   }
 
   private rejectionReason(
