@@ -48,4 +48,4 @@ Hasta que exista el módulo `auth`, el usuario se indica con las cabeceras `x-us
 
 ## Estado
 
-Fase 0: base común, prueba de arquitectura y Docker. Todavía no hay rutas de negocio.
+Fase 1: base común y módulo de contabilidad (`accounting`). Todavía no hay rutas de negocio.
