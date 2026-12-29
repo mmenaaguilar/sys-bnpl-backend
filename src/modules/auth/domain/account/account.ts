@@ -81,14 +81,20 @@ export class Account {
     this.data = { ...this.data, passwordHash };
   }
 
-  /** Solo si el correo es suyo y la cuenta no tiene ya otro Google. */
-  linkGoogle({ subject, email, ownsEmail }: ExternalIdentity): void {
-    const { email: ownEmail, googleSubject = subject } = this.data;
+  /** Solo si el correo es suyo. Admite una identidad por servicio. */
+  linkIdentity(identity: ExternalIdentity): void {
+    const { provider, subject, email, ownsEmail } = identity;
+    const { email: ownEmail, identities = [] } = this.data;
+    const linked = identities.find((item) => item.provider === provider);
     const isSameEmail = Account.normalizeEmail(email) === ownEmail;
-    if (!ownsEmail || !isSameEmail || googleSubject !== subject) {
+    if (!ownsEmail || !isSameEmail || (linked && linked.subject !== subject)) {
       throw new UnconfirmedIdentityError();
     }
-    this.data = { ...this.data, googleSubject: subject };
+    if (linked) return;
+    this.data = {
+      ...this.data,
+      identities: [...identities, { provider, subject }],
+    };
   }
 
   summary(): AccountSummary {

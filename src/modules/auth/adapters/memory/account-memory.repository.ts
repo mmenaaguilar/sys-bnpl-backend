@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { MemoryUnitOfWork } from '../../../../infrastructure/adapters/memory.unit-of-work.js';
+import type { LinkedIdentity } from '../../domain/account/identity.model.js';
 import type { AccountRepository } from '../../contracts/account-repository.interface.js';
 import { Account } from '../../domain/account/account.js';
 import type { AccountData } from '../../domain/account/account.model.js';
@@ -32,8 +33,15 @@ export class AccountMemoryRepository implements AccountRepository {
     return this.findWhere((account) => account.email === email);
   }
 
-  async findByGoogle(subject: string): Promise<Account | undefined> {
-    return this.findWhere(({ googleSubject }) => googleSubject === subject);
+  async findByIdentity({
+    provider,
+    subject,
+  }: LinkedIdentity): Promise<Account | undefined> {
+    return this.findWhere(({ identities = [] }) =>
+      identities.some(
+        (item) => item.provider === provider && item.subject === subject,
+      ),
+    );
   }
 
   async findByDni(dni: string): Promise<Account | undefined> {

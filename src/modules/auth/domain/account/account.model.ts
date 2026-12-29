@@ -1,3 +1,5 @@
+import type { LinkedIdentity } from './identity.model.js';
+
 export type AccountRole = 'customer' | 'admin';
 
 export interface Profile {
@@ -15,8 +17,8 @@ export interface NewAccount {
 export interface AccountData extends NewAccount {
   readonly profile?: Profile;
   readonly passwordHash?: string;
-  /** Identificador de su cuenta de Google, si ya entró con ella. */
-  readonly googleSubject?: string;
+  /** Servicios externos con los que ya entró. */
+  readonly identities?: readonly LinkedIdentity[];
 }
 
 export interface PasswordRules {

@@ -145,13 +145,13 @@ export class AuthService {
   /** Lleva a la misma cuenta que los otros métodos si el correo coincide. */
   signInWithIdentity(identity: ExternalIdentity): Promise<SignIn> {
     return this.unitOfWork.run(async () => {
-      const linked = await this.accounts.findByGoogle(identity.subject);
+      const linked = await this.accounts.findByIdentity(identity);
       if (linked) return this.openSession(linked);
       if (!identity.ownsEmail) throw new UnconfirmedIdentityError();
       const account = await this.findOrCreate(
         Account.normalizeEmail(identity.email),
       );
-      account.linkGoogle(identity);
+      account.linkIdentity(identity);
       await this.accounts.save(account);
       return this.openSession(account);
     });

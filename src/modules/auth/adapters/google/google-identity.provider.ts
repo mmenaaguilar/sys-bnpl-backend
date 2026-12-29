@@ -129,6 +129,7 @@ export class GoogleIdentityProvider implements IdentityProvider {
     if (typeof sub !== 'string' || typeof email !== 'string') return undefined;
     const isManaged = email.toLowerCase().endsWith('@gmail.com') || Boolean(hd);
     return {
+      provider: 'google',
       subject: sub,
       email,
       ownsEmail: String(isVerified) === 'true' && isManaged,
