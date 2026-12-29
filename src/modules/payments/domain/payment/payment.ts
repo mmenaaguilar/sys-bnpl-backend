@@ -114,6 +114,17 @@ export class Payment {
     }
   }
 
+  /** Intento abierto que toca consultar, si no se consultó hace muy poco. */
+  startCheck(
+    now: Date,
+    intervalSeconds: number,
+  ): PaymentAttemptData | undefined {
+    const attempt = this.attemptList.find((item) => item.isOpen());
+    return attempt?.startCheck(now, intervalSeconds)
+      ? attempt.toData()
+      : undefined;
+  }
+
   /** Aplica lo que respondió la pasarela. Repetirlo no cambia nada. */
   resolveAttempt(
     attemptId: string,

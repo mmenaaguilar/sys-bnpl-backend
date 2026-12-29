@@ -13,6 +13,7 @@ import type { AuthenticatedUser } from '../../../../infrastructure/auth/authenti
 import { CurrentUser } from '../../../../infrastructure/auth/current-user.decorator.js';
 import { ChangePaymentMethod } from '../../use-cases/change-payment-method/change-payment-method.js';
 import { GetPaymentHistory } from '../../use-cases/get-payment-history/get-payment-history.js';
+import { VerifyPendingAttempts } from '../../use-cases/verify-pending-attempts/verify-pending-attempts.js';
 
 @AllowRoles('customer')
 @Controller('payments')
@@ -20,6 +21,7 @@ export class PaymentsController {
   constructor(
     private readonly changePaymentMethod: ChangePaymentMethod,
     private readonly getPaymentHistory: GetPaymentHistory,
+    private readonly verifyPendingAttempts: VerifyPendingAttempts,
   ) {}
 
   @Get(':reference')
@@ -30,6 +32,17 @@ export class PaymentsController {
     const history = await this.getPaymentHistory.execute(reference, user.id);
     if (!history) throw new NotFoundException('El pago no existe.');
     return history;
+  }
+
+  @Post(':reference/verify')
+  @HttpCode(204)
+  async verify(
+    @Param('reference') reference: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<void> {
+    if (!(await this.verifyPendingAttempts.verifyNow(reference, user.id))) {
+      throw new NotFoundException('El pago no existe.');
+    }
   }
 
   @Post(':reference/method')

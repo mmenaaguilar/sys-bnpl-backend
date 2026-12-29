@@ -39,6 +39,19 @@ export class PaymentAttempt {
     return now >= this.data.expiresAt;
   }
 
+  /** Anota la consulta, o devuelve `false` si hubo otra hace muy poco. */
+  startCheck(now: Date, intervalSeconds: number): boolean {
+    const { checkedAt } = this.data;
+    if (
+      checkedAt &&
+      now.getTime() - checkedAt.getTime() < intervalSeconds * 1000
+    ) {
+      return false;
+    }
+    this.data = { ...this.data, checkedAt: now };
+    return true;
+  }
+
   /** La pasarela creó el cobro y espera al cliente. */
   process(gatewayCode?: string, paymentUrl?: string): void {
     this.assertOpen();

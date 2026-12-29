@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { businessRules } from '../../../../config/business-rules.js';
 import {
   CLOCK,
   type Clock,
@@ -62,8 +63,29 @@ export class VerifyPendingAttempts {
     }
   }
 
+  /**
+   * Consulta ahora el pago de un cliente que volvió de la pasarela. Devuelve
+   * `false` si el pago no existe o es de otro.
+   */
+  async verifyNow(reference: string, customerId: string): Promise<boolean> {
+    const now = this.clock.now();
+    const { isOwner, attempt } = await this.unitOfWork.run(async () => {
+      const payment = await this.payments.findByReference(reference);
+      if (payment?.customerId !== customerId) return { isOwner: false };
+      const started = payment.startCheck(
+        now,
+        businessRules.payment.checkIntervalSeconds,
+      );
+      if (started) await this.payments.save(payment);
+      return { isOwner: true, attempt: started };
+    });
+    if (attempt) await this.verify(attempt, now >= attempt.expiresAt);
+    return isOwner;
+  }
+
+  /** Si un pago vigente no recibe respuesta, sigue abierto como estaba. */
   private async verify(
-    { id, method, gatewayCode }: PaymentAttemptData,
+    { id, method, gatewayCode, status }: PaymentAttemptData,
     isExpired: boolean,
   ): Promise<void> {
     const gateway = this.gateways.get(method);
@@ -71,6 +93,9 @@ export class VerifyPendingAttempts {
     const state = isExpired
       ? await gateway.closeCharge(query)
       : await gateway.findCharge(query);
+    if (state.status === 'unknown' && !isExpired && status !== 'uncertain') {
+      return;
+    }
 
     const alert = await this.unitOfWork.run(async () => {
       const payment = await this.payments.findByAttempt(id);
