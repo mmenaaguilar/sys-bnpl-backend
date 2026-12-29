@@ -62,6 +62,8 @@ export interface PaymentGateway {
 
 /** Medios de pago disponibles. */
 export interface PaymentGateways {
+  /** Códigos de los medios disponibles. */
+  list(): readonly string[];
   /** Falla si el medio no está disponible. */
   get(method: string): PaymentGateway;
 }

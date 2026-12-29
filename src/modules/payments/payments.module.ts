@@ -22,6 +22,7 @@ import { REFUND_REPOSITORY } from './contracts/refund-repository.interface.js';
 import { WEBHOOK_REPOSITORY } from './contracts/webhook-repository.interface.js';
 import { ChangePaymentMethod } from './use-cases/change-payment-method/change-payment-method.js';
 import { GetPaymentHistory } from './use-cases/get-payment-history/get-payment-history.js';
+import { GetPaymentMethods } from './use-cases/get-payment-methods/get-payment-methods.js';
 import { ProcessRefunds } from './use-cases/process-refunds/process-refunds.js';
 import { ProcessWebhook } from './use-cases/process-webhook/process-webhook.js';
 import { RequestRefund } from './use-cases/request-refund/request-refund.js';
@@ -38,6 +39,7 @@ import { VerifyPendingAttempts } from './use-cases/verify-pending-attempts/verif
     RequestRefund,
     ProcessRefunds,
     GetPaymentHistory,
+    GetPaymentMethods,
     PaymentsJobs,
     {
       provide: SimulatedGateway,

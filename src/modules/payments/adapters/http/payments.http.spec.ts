@@ -61,6 +61,16 @@ describe('Rutas de payments', () => {
     expect((await historyOf('customer-1')).body.status).toBe('paid');
   });
 
+  it('informa los medios de pago disponibles', async () => {
+    const { body } = await request(server)
+      .get('/payments/methods')
+      .set('x-user-id', 'customer-1')
+      .expect(200);
+
+    expect(body).toContain('simulated');
+    await request(server).get('/payments/methods').expect(401);
+  });
+
   it('protege el pago de otros clientes y de quien no se identifica', async () => {
     await request(server).get(path).expect(401);
     await historyOf('customer-2').expect(404);

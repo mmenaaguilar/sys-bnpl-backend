@@ -13,6 +13,7 @@ import type { AuthenticatedUser } from '../../../../infrastructure/auth/authenti
 import { CurrentUser } from '../../../../infrastructure/auth/current-user.decorator.js';
 import { ChangePaymentMethod } from '../../use-cases/change-payment-method/change-payment-method.js';
 import { GetPaymentHistory } from '../../use-cases/get-payment-history/get-payment-history.js';
+import { GetPaymentMethods } from '../../use-cases/get-payment-methods/get-payment-methods.js';
 import { VerifyPendingAttempts } from '../../use-cases/verify-pending-attempts/verify-pending-attempts.js';
 
 @AllowRoles('customer')
@@ -21,8 +22,14 @@ export class PaymentsController {
   constructor(
     private readonly changePaymentMethod: ChangePaymentMethod,
     private readonly getPaymentHistory: GetPaymentHistory,
+    private readonly getPaymentMethods: GetPaymentMethods,
     private readonly verifyPendingAttempts: VerifyPendingAttempts,
   ) {}
+
+  @Get('methods')
+  methods() {
+    return this.getPaymentMethods.execute();
+  }
 
   @Get(':reference')
   async history(

@@ -160,6 +160,7 @@ describe('PaymentGatewaysRegistry', () => {
     const gateway = new SimulatedGateway();
     const registry = new PaymentGatewaysRegistry([gateway]);
 
+    expect(registry.list()).toEqual(['simulated']);
     expect(registry.get('simulated')).toBe(gateway);
     expect(() => registry.get('cash')).toThrow(UnsupportedPaymentMethodError);
   });
