@@ -47,6 +47,107 @@ describe('VerifyPendingAttempts', () => {
     expect(app.confirmed).toHaveLength(1);
   });
 
+  describe('cuando el cliente vuelve', () => {
+    const { reference, customerId } = chargeInput;
+    const verifyNow = () =>
+      app.verifyPendingAttempts.verifyNow(reference, customerId);
+
+    beforeEach(async () => {
+      await app.startCharge.execute(chargeInput);
+    });
+
+    it('confirma en el momento un pago cuyo aviso se perdió', async () => {
+      app.gateway.pay(await app.lastCode());
+
+      expect(await verifyNow()).toBe(true);
+      expect(await status()).toBe('approved');
+      expect(app.confirmed).toHaveLength(1);
+    });
+
+    it('si el aviso llega a la vez, el pago cuenta una sola vez', async () => {
+      const code = await app.lastCode();
+      app.gateway.pay(code);
+      await Promise.all([
+        verifyNow(),
+        app.processWebhook.execute(
+          'simulated',
+          app.gateway.createWebhook(code),
+        ),
+        verifyNow(),
+      ]);
+
+      expect(await status()).toBe('approved');
+      expect(app.confirmed).toHaveLength(1);
+    });
+
+    it('muestra un rechazo sin esperar el aviso', async () => {
+      app.gateway.reject(await app.lastCode());
+      await verifyNow();
+
+      expect((await app.attempts()).at(-1)).toMatchObject({
+        status: 'rejected',
+        reason: 'Fondos insuficientes.',
+      });
+    });
+
+    it('volver sin pagar deja abierto el mismo enlace', async () => {
+      const before = await app.startCharge.execute(chargeInput);
+      await verifyNow();
+
+      expect(await app.startCharge.execute(chargeInput)).toEqual(before);
+      expect(app.confirmed).toHaveLength(0);
+    });
+
+    it('si la pasarela no responde no cambia nada, y luego se resuelve', async () => {
+      app.gateway.pay(await app.lastCode());
+      app.gateway.simulate({ offline: true });
+      await verifyNow();
+      expect(await status()).toBe('processing');
+
+      app.gateway.simulate();
+      app.advanceMinutes(1);
+      await verifyNow();
+      expect(await status()).toBe('approved');
+    });
+
+    it('refrescar muchas veces consulta una vez cada 10 segundos', async () => {
+      const find = vi.spyOn(app.gateway, 'findCharge');
+      await Promise.all([verifyNow(), verifyNow(), verifyNow()]);
+      expect(find).toHaveBeenCalledTimes(1);
+
+      app.advanceMinutes(9.9 / 60);
+      await verifyNow();
+      expect(find).toHaveBeenCalledTimes(1);
+      app.advanceMinutes(0.1 / 60);
+      await verifyNow();
+      expect(find).toHaveBeenCalledTimes(2);
+    });
+
+    it('cierra el enlace si ya venció y nadie pagó', async () => {
+      app.advanceMinutes(10);
+      await verifyNow();
+
+      expect(await status()).toBe('closed');
+    });
+
+    it('nadie consulta el pago de otro, ni uno ya resuelto', async () => {
+      const find = vi.spyOn(app.gateway, 'findCharge');
+      const { verifyPendingAttempts } = app;
+      expect(await verifyPendingAttempts.verifyNow(reference, 'otro')).toBe(
+        false,
+      );
+      expect(await verifyPendingAttempts.verifyNow('otra', customerId)).toBe(
+        false,
+      );
+      expect(find).not.toHaveBeenCalled();
+
+      await app.payAndNotify();
+      find.mockClear();
+      expect(await verifyNow()).toBe(true);
+      expect(find).not.toHaveBeenCalled();
+    });
+  });
+
   it('cierra un intento vencido que nadie pagó', async () => {
     await app.startCharge.execute(chargeInput);
     app.advanceMinutes(10);

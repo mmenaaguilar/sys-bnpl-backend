@@ -53,6 +53,22 @@ describe('Rutas de payments', () => {
     });
   });
 
+  it('al volver confirma un pago cuyo aviso se perdió', async () => {
+    await request(server)
+      .post(chargePath)
+      .send({ result: 'approved', webhooks: 0 })
+      .expect(200);
+    expect((await historyOf('customer-1')).body.status).toBe('pending');
+    const verify = (customerId: string) =>
+      request(server).post(`${path}/verify`).set('x-user-id', customerId);
+
+    await verify('customer-2').expect(404);
+    await request(server).post(`${path}/verify`).expect(401);
+    expect((await historyOf('customer-1')).body.status).toBe('pending');
+    await verify('customer-1').expect(204);
+    expect((await historyOf('customer-1')).body.status).toBe('paid');
+  });
+
   it('protege el pago de otros clientes y de quien no se identifica', async () => {
     await request(server).get(path).expect(401);
     await historyOf('customer-2').expect(404);

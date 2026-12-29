@@ -55,6 +55,27 @@ describe('Rutas de credits', () => {
     expect(returned.body.status).toBe('returned');
   });
 
+  it('la compra incluye el pago en espera y se confirma al volver', async () => {
+    const { creditId } = await t.requestCredit();
+    const ana = as('ana');
+    const detail = async () => (await ana.get(`/credits/${creditId}`)).body;
+    expect(await detail()).not.toHaveProperty('nextPayment');
+
+    t.gateway.pay(await t.openPayment(creditId, 1));
+    const waiting = await detail();
+    expect(waiting).toMatchObject({
+      status: 'pending',
+      nextPayment: { hasOpenAttempt: true },
+    });
+    await ana
+      .post(`/payments/${waiting.nextPayment.reference}/verify`)
+      .expect(204);
+
+    const confirmed = await detail();
+    expect(confirmed.status).toBe('active');
+    expect(confirmed).not.toHaveProperty('nextPayment');
+  });
+
   it('separa a cada cliente y cada rol', async () => {
     const { orderId, creditId } = await t.requestCredit();
     const luis = as('luis');

@@ -1,4 +1,5 @@
 import type { Money } from '../../../../kernel/money/money.js';
+import type { PaymentHistory } from '../../../payments/index.js';
 import type {
   CreditData,
   InstallmentData,
@@ -17,4 +18,9 @@ export interface CreditSummary extends Pick<
   readonly outstandingBalance: Money;
   readonly overdueBalance: Money;
   readonly installments: readonly Omit<InstallmentData, 'reminders'>[];
+}
+
+export interface CreditDetail extends CreditSummary {
+  /** Pago de la siguiente cuota, si ya se intentó. */
+  readonly nextPayment?: PaymentHistory;
 }

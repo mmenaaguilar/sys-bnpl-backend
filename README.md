@@ -55,12 +55,13 @@ Hasta que exista el módulo `auth`, el usuario se indica con las cabeceras `x-us
 - `GET /orders/:id/quote`: cuotas, fechas, mora y evaluación, antes de aceptar.
 - `POST /orders/:id/return`: la tienda devuelve la compra completa. Solo con el rol `merchant`.
 - `POST /credits`: crea la compra en cuotas. Cuerpo: `{ "orderId": "...", "acceptsTerms": true }`.
-- `GET /credits` y `GET /credits/:id`: compras del cliente, con sus cuotas.
+- `GET /credits` y `GET /credits/:id`: compras del cliente, con sus cuotas. La segunda incluye el pago de la siguiente cuota, si ya se intentó.
 - `GET /credit-profile`: puntos, cupo, compras a la vez e historial, solo los del propio cliente.
 - `POST /credits/:id/installments/:number/payment`: inicia el pago de una cuota y devuelve el enlace. Cuerpo: `{ "method": "simulated" }`.
 - `GET /credits/portfolio`: deuda, mora, pérdidas y ganancia. Solo con el rol `admin`.
 - `GET /settlements`: lo pagado a la tienda, solo con el rol `merchant`.
 - `GET /payments/:reference`: historial de un pago, solo para su cliente.
+- `POST /payments/:reference/verify`: consulta a la pasarela un pago en espera, cuando el cliente vuelve.
 - `POST /payments/:reference/method`: cierra el intento abierto y abre otro. Cuerpo: `{ "method": "simulated" }`.
 - `POST /webhooks/:method`: avisos firmados de las pasarelas.
 - `GET /simulated-gateway/charges/:code`: estado de un cobro simulado. El enlace de pago abre esta misma ruta en el front (`FRONT_URL`).

@@ -23,6 +23,7 @@ describe('Ruta del perfil crediticio', () => {
     const ana = await get('ana').expect(200);
     expect(ana.body).toMatchObject({
       points: 0,
+      minimumPurchase: { cents: 100_00, currency: 'PEN' },
       creditLimit: { cents: 300_00, currency: 'PEN' },
       availableLimit: { cents: 100_00 },
       activePurchases: 1,
