@@ -19,4 +19,5 @@ FROM base AS production
 ENV NODE_ENV=production
 RUN npm ci --omit=dev
 COPY --from=build --chown=node:node /app/dist ./dist
+COPY --chown=node:node database/migrations ./database/migrations
 CMD ["node", "dist/main.js"]
