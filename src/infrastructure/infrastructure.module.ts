@@ -17,7 +17,6 @@ import { UNIT_OF_WORK } from './contracts/unit-of-work.interface.js';
     { provide: CLOCK, useClass: SystemClock },
     { provide: NOTIFIER, useClass: ConsoleNotifier },
   ],
-  // MemoryUnitOfWork se exporta para los repositorios en memoria.
   exports: [MemoryUnitOfWork, UNIT_OF_WORK, EVENT_BUS, CLOCK, NOTIFIER],
 })
 export class InfrastructureModule {}

@@ -20,6 +20,7 @@ Fuera de los módulos, y sin depender de ninguno:
 `test/architecture.spec.ts` comprueba estos límites. Si falla, corrige el código, no la prueba.
 
 ## Reglas
+- Sin comentarios de desarrollador: nada de `//`, `/* */`, código comentado ni notas o pendientes, tampoco `#` en la configuración. Solo se permite documentación `/** */` breve que describa una función, un método, una clase, un tipo o una variable. `test/comments.spec.ts` lo comprueba en el código.
 - El dinero va siempre en `Money` (céntimos enteros). Nunca uses decimales.
 - Las entidades cambian con métodos de negocio, nunca con `setStatus()`. Una entidad interna solo se modifica a través de su principal.
 - No llames a una pasarela dentro de `UnitOfWork.run`: guarda el intento antes y llama después.

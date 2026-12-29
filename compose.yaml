@@ -1,4 +1,3 @@
-# Solo para desarrollo: docker compose up --build --watch
 name: backend-sys-bnpl
 services:
   backend:
@@ -10,13 +9,11 @@ services:
       NODE_ENV: development
       PORT: 3000
     ports:
-      # Solo accesible desde esta computadora: el acceso aún es provisional.
       - '127.0.0.1:${PORT:-3000}:3000'
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
     develop:
-      # Copia los cambios al contenedor sin montar tus carpetas en él.
       watch:
         - action: sync
           path: ./src

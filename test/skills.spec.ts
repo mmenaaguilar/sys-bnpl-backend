@@ -35,7 +35,6 @@ describe('Skills', () => {
     expect(name).toBe(skill);
     expect(description.length).toBeGreaterThan(0);
     expect(description.length).toBeLessThanOrEqual(1024);
-    // Un ": " sin comillas rompería el YAML.
     expect(description).not.toContain(': ');
 
     const commands = [...text.matchAll(/npm run ([\w:-]+)/g)].map(

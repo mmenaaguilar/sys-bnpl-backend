@@ -3,7 +3,7 @@ import { MemoryUnitOfWork } from '../../../../infrastructure/adapters/memory.uni
 import type { JournalEntryRepository } from '../../contracts/journal-entry-repository.interface.js';
 import type { JournalEntry } from '../../domain/journal-entry/journal-entry.js';
 
-/** No hace copias porque `JournalEntry` es inmutable. */
+/** Guarda los asientos en memoria. */
 @Injectable()
 export class JournalEntryMemoryRepository implements JournalEntryRepository {
   private readonly entries = new Map<string, JournalEntry>();

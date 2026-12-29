@@ -7,7 +7,6 @@ import { RiskModule } from './modules/risk/index.js';
 
 @Module({
   imports: [InfrastructureModule, AccountingModule, RiskModule],
-  // Provisional: el módulo `auth` reemplazará este guard por el de tokens.
   providers: [{ provide: APP_GUARD, useClass: DevelopmentAuthGuard }],
 })
 export class AppModule {}

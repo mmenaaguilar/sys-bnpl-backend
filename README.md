@@ -26,6 +26,8 @@ La API queda en `http://localhost:3000`, solo accesible desde tu computadora, y 
 docker compose run --build --rm backend npm test
 ```
 
+La imagen de desarrollo incluye `procps` porque NestJS usa `ps` para cerrar el proceso anterior al recargar.
+
 La imagen de producción se construye con `docker build --target production .`, pero no arranca hasta que exista el módulo `auth`.
 
 ## Dependencias

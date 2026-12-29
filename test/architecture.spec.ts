@@ -8,9 +8,9 @@ describe('Arquitectura', () => {
   it('src respeta los límites', () => {
     const files = readSourceFiles(join(import.meta.dirname, '../src'));
 
-    // Evita que la prueba pase por no haber leído nada.
     expect(
       files.find(({ path }) => path === 'app.module.ts')?.imports,
+      'no se leyeron los archivos de src',
     ).toContain('./infrastructure/infrastructure.module.js');
     expect(findViolations(files)).toEqual([]);
   });

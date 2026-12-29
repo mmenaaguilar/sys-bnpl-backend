@@ -19,7 +19,7 @@ const SAFE_ENVIRONMENTS = ['development', 'test'];
 const VALID_ID = /^[\w-]{1,64}$/;
 
 /**
- * PROVISIONAL: confía en las cabeceras `x-user-id` y `x-user-role`, que
+ * Guard provisional: confía en las cabeceras `x-user-id` y `x-user-role`, que
  * cualquiera puede inventar. Impide arrancar si NODE_ENV no es seguro.
  */
 @Injectable()

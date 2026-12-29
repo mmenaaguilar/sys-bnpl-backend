@@ -1,4 +1,3 @@
-// Copia los skills de Claude a la carpeta que leen otras IAs.
 import { cpSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
