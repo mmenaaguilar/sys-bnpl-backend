@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { persisted } from '../../infrastructure/adapters/persistence.js';
 import { AccountingModule } from '../accounting/index.js';
 import { MerchantKeyAuthenticator } from './adapters/http/merchant-key.authenticator.js';
 import { MerchantsListener } from './adapters/events/merchants.listener.js';
@@ -7,6 +8,8 @@ import { MerchantsJobs } from './adapters/jobs/merchants.jobs.js';
 import { readDemoMerchant } from './adapters/memory/demo-merchant.js';
 import { MerchantMemoryRepository } from './adapters/memory/merchant-memory.repository.js';
 import { NoticeMemoryRepository } from './adapters/memory/notice-memory.repository.js';
+import { OrderPostgresRepository } from './adapters/postgres/order-postgres.repository.js';
+import { NoticePostgresRepository } from './adapters/postgres/notice-postgres.repository.js';
 import { OrderMemoryRepository } from './adapters/memory/order-memory.repository.js';
 import { MerchantWebhookSender } from './adapters/webhook/merchant-webhook.sender.js';
 import { MERCHANT_REPOSITORY } from './contracts/merchant-repository.interface.js';
@@ -27,8 +30,12 @@ import { MerchantsService } from './merchants.service.js';
       provide: MERCHANT_REPOSITORY,
       useFactory: () => new MerchantMemoryRepository(readDemoMerchant()),
     },
-    { provide: ORDER_REPOSITORY, useClass: OrderMemoryRepository },
-    { provide: NOTICE_REPOSITORY, useClass: NoticeMemoryRepository },
+    persisted(ORDER_REPOSITORY, OrderMemoryRepository, OrderPostgresRepository),
+    persisted(
+      NOTICE_REPOSITORY,
+      NoticeMemoryRepository,
+      NoticePostgresRepository,
+    ),
     { provide: MERCHANT_WEBHOOK, useClass: MerchantWebhookSender },
   ],
   exports: [MerchantsService],

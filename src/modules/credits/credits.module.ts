@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { persisted } from '../../infrastructure/adapters/persistence.js';
 import { AccountingModule } from '../accounting/index.js';
 import { MerchantsModule } from '../merchants/index.js';
 import { PaymentsModule } from '../payments/index.js';
@@ -7,6 +8,7 @@ import { CreditsListener } from './adapters/events/credits.listener.js';
 import { CreditsController } from './adapters/http/credits.controller.js';
 import { CreditsJobs } from './adapters/jobs/credits.jobs.js';
 import { CreditMemoryRepository } from './adapters/memory/credit-memory.repository.js';
+import { CreditPostgresRepository } from './adapters/postgres/credit-postgres.repository.js';
 import { CREDIT_REPOSITORY } from './contracts/credit-repository.interface.js';
 import { ApplyInstallmentPayment } from './use-cases/apply-installment-payment/apply-installment-payment.js';
 import { CancelUnstartedCredits } from './use-cases/cancel-unstarted-credits/cancel-unstarted-credits.js';
@@ -35,7 +37,11 @@ import { StartInstallmentPayment } from './use-cases/start-installment-payment/s
     GetPortfolio,
     CreditsListener,
     CreditsJobs,
-    { provide: CREDIT_REPOSITORY, useClass: CreditMemoryRepository },
+    persisted(
+      CREDIT_REPOSITORY,
+      CreditMemoryRepository,
+      CreditPostgresRepository,
+    ),
   ],
 })
 export class CreditsModule {}

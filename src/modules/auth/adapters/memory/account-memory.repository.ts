@@ -4,7 +4,7 @@ import type { LinkedIdentity } from '../../domain/account/identity.model.js';
 import type { AccountRepository } from '../../contracts/account-repository.interface.js';
 import { Account } from '../../domain/account/account.js';
 import type { AccountData } from '../../domain/account/account.model.js';
-import { readDemoAccounts } from './demo-accounts.js';
+import { readDemoAccounts } from '../demo-accounts.js';
 
 @Injectable()
 export class AccountMemoryRepository implements AccountRepository {

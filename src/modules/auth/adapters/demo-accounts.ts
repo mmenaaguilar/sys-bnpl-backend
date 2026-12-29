@@ -1,4 +1,4 @@
-import type { AccountData } from '../../domain/account/account.model.js';
+import type { AccountData } from '../domain/account/account.model.js';
 
 const PEOPLE = [
   { id: 'ana', name: 'Ana Quispe', dni: '40000001' },
