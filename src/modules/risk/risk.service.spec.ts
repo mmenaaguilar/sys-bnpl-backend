@@ -11,11 +11,13 @@ describe('RiskService', () => {
   let unitOfWork: MemoryUnitOfWork;
   let repository: CreditProfileMemoryRepository;
   let risk: RiskService;
+  let now: Date;
 
   beforeEach(() => {
     unitOfWork = new MemoryUnitOfWork();
     repository = new CreditProfileMemoryRepository(unitOfWork);
-    risk = new RiskService(repository, unitOfWork);
+    now = new Date('2026-01-10T15:00:00Z');
+    risk = new RiskService(repository, unitOfWork, { now: () => now });
   });
 
   const availableLimit = async () =>
@@ -63,15 +65,37 @@ describe('RiskService', () => {
     expect(await availableLimit()).toEqual(pen(290_00));
   });
 
-  it('una compra cumplida sube el nivel y devolverla lo baja', async () => {
-    await risk.completePurchase(customer, 'credit-1', pen(100_00));
-    await risk.reserveLimit(customer, 'credit-2', pen(250_00));
-    await risk.reserveLimit(customer, 'credit-3', pen(250_00));
-    expect(await availableLimit()).toEqual(pen(0));
+  it('avisa puntos, atrasos, devoluciones y pérdidas al perfil', async () => {
+    const points = async () => (await risk.getProfile(customer)).points;
+    await risk.completePurchase(customer, 'credit-1', pen(300_00));
+    await risk.completePurchase(customer, 'credit-2', pen(200_00));
+    expect(await points()).toBe(50);
 
-    await risk.releaseLimit(customer, 'credit-3', pen(250_00));
-    await risk.revokePurchase(customer, 'credit-1');
-    expect(await availableLimit()).toEqual(pen(50_00));
+    await risk.recordLatePayment(customer, 'credit-3', [2, 3]);
+    await risk.recordLatePayment(customer, 'credit-3', [2, 3]);
+    expect(await points()).toBe(20);
+
+    await risk.revokePurchase(customer, 'credit-2');
+    expect(await points()).toBe(0);
+    await risk.completePurchase(customer, 'credit-4', pen(100_00));
+    await risk.recordLoss(customer, 'credit-3');
+    expect(await points()).toBe(0);
+  });
+
+  it('el tope del cupo es S/ 600, un nivel cada 60 días', async () => {
+    await risk.reserveLimit(customer, 'credit-0', pen(100_00));
+    await risk.releaseLimit(customer, 'credit-0', pen(25_00));
+    await risk.releaseLimit(customer, 'credit-0', pen(75_00));
+    for (let index = 0; index < 7; index++) {
+      await risk.completePurchase(customer, `credit-${index}`, pen(300_00));
+    }
+    const limits: number[] = [];
+    for (let time = 0; time < 5; time++) {
+      limits.push((await availableLimit()).cents);
+      now = new Date(now.getTime() + 60 * 86_400_000);
+    }
+
+    expect(limits).toEqual([300_00, 400_00, 500_00, 600_00, 600_00]);
   });
 
   it('no mezcla el cupo de clientes distintos', async () => {
@@ -83,7 +107,7 @@ describe('RiskService', () => {
   it('cambiar un perfil sin guardarlo no tiene efecto', async () => {
     await risk.reserveLimit(customer, 'credit-1', pen(100_00));
     const profile = await repository.findByCustomer(customer);
-    profile?.releaseLimit('credit-1', pen(100_00));
+    profile?.releaseLimit('credit-1', pen(100_00), now);
 
     expect(await availableLimit()).toEqual(pen(200_00));
   });
