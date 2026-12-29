@@ -7,6 +7,10 @@ import {
   type Clock,
 } from '../../infrastructure/contracts/clock.interface.js';
 import {
+  EVENT_BUS,
+  type EventBus,
+} from '../../infrastructure/contracts/event-bus.interface.js';
+import {
   NOTIFIER,
   type Notifier,
 } from '../../infrastructure/contracts/notifier.interface.js';
@@ -32,6 +36,10 @@ import {
   type OrderRepository,
 } from './contracts/order-repository.interface.js';
 import type { Merchant } from './domain/merchant/merchant.model.js';
+import {
+  NOTICE_READY,
+  type NoticeReady,
+} from './domain/notice/notice.events.js';
 import type { NoticeType } from './domain/notice/notice.model.js';
 import { Notice } from './domain/notice/notice.js';
 import {
@@ -58,6 +66,7 @@ export class MerchantsService {
     @Inject(MERCHANT_WEBHOOK) private readonly webhook: MerchantWebhook,
     private readonly accounting: AccountingService,
     @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
+    @Inject(EVENT_BUS) private readonly events: EventBus,
     @Inject(NOTIFIER) private readonly notifier: Notifier,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
@@ -224,6 +233,7 @@ export class MerchantsService {
 
   private async addNotice(order: Order, type: NoticeType): Promise<void> {
     const { id, merchantId, merchantOrderId } = order.toData();
+    const now = this.clock.now();
     await this.notices.save(
       Notice.create({
         id: randomUUID(),
@@ -231,9 +241,11 @@ export class MerchantsService {
         orderId: id,
         merchantOrderId,
         type,
-        createdAt: this.clock.now(),
+        createdAt: now,
       }),
     );
+    const event: NoticeReady = { name: NOTICE_READY, occurredAt: now };
+    await this.events.publish(event);
   }
 }
 

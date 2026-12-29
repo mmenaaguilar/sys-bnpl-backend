@@ -1,3 +1,4 @@
+import { MemoryEventBus } from '../../infrastructure/adapters/memory.event-bus.js';
 import { MemoryUnitOfWork } from '../../infrastructure/adapters/memory.unit-of-work.js';
 import { Money } from '../../kernel/money/money.js';
 import type { AccountingService } from '../accounting/index.js';
@@ -62,6 +63,7 @@ describe('MerchantsService', () => {
       { send },
       { record, reverse } as unknown as AccountingService,
       unitOfWork,
+      new MemoryEventBus(unitOfWork),
       { notify },
       { now: () => new Date(now) },
     );
