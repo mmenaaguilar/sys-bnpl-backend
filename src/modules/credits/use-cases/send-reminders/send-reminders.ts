@@ -12,12 +12,15 @@ import {
   UNIT_OF_WORK,
   type UnitOfWork,
 } from '../../../../infrastructure/contracts/unit-of-work.interface.js';
+import { processInBatches } from '../../../../kernel/batches.js';
 import type { Money } from '../../../../kernel/money/money.js';
 import {
   CREDIT_REPOSITORY,
   type CreditRepository,
 } from '../../contracts/credit-repository.interface.js';
 import type { ReminderKind } from '../../domain/credit/credit.model.js';
+
+const { reminderDaysBefore } = businessRules.credit;
 
 const SUBJECTS: Record<ReminderKind, string> = {
   upcoming: 'Tu cuota vence pronto',
@@ -42,13 +45,17 @@ export class SendReminders {
 
   /** Anota cada recordatorio antes de enviarlo, para no repetirlo. */
   async execute(): Promise<void> {
-    for (const { id } of await this.credits.findOpen()) {
-      try {
-        await this.remind(id);
-      } catch (error) {
-        this.logger.error(`No se pudo recordar el crédito ${id}`, error);
-      }
-    }
+    await processInBatches(
+      (page) =>
+        this.credits.findToRemind(this.clock.now(), reminderDaysBefore, page),
+      async (id) => {
+        try {
+          await this.remind(id);
+        } catch (error) {
+          this.logger.error(`No se pudo recordar el crédito ${id}`, error);
+        }
+      },
+    );
   }
 
   private async remind(creditId: string): Promise<void> {
@@ -56,7 +63,7 @@ export class SendReminders {
       const credit = await this.credits.findById(creditId);
       const reminders = credit?.takeReminders(
         this.clock.now(),
-        businessRules.credit.reminderDaysBefore,
+        reminderDaysBefore,
       );
       if (!credit || !reminders?.length) return undefined;
       await this.credits.save(credit);

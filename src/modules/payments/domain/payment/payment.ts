@@ -31,6 +31,7 @@ export class Payment {
   readonly returnUrl: string;
   private currentAmount: Money;
   private paidBy: string | undefined;
+  private appliedAt: Date | undefined;
   private readonly attemptList: PaymentAttempt[];
 
   private constructor(data: PaymentData) {
@@ -39,6 +40,7 @@ export class Payment {
     this.returnUrl = data.returnUrl;
     this.currentAmount = data.amount;
     this.paidBy = data.paidBy;
+    this.appliedAt = data.appliedAt;
     this.attemptList = data.attempts.map((attempt) =>
       PaymentAttempt.restore(attempt),
     );
@@ -81,6 +83,7 @@ export class Payment {
       returnUrl: this.returnUrl,
       amount: this.currentAmount,
       paidBy: this.paidBy,
+      appliedAt: this.appliedAt,
       attempts: this.attempts,
     };
   }
@@ -155,6 +158,13 @@ export class Payment {
         break;
     }
     return {};
+  }
+
+  /** Indica si es la primera vez. */
+  markApplied(now: Date): boolean {
+    if (!this.paidBy || this.appliedAt) return false;
+    this.appliedAt = now;
+    return true;
   }
 
   /** Reembolsa completo el cobro que pagó. Si ya se pidió, no crea otro. */

@@ -24,4 +24,12 @@ export class PasswordAttemptsMemoryRepository implements PasswordAttemptsReposit
     const data = this.attempts.get(email);
     return data && PasswordAttempts.restore(data);
   }
+
+  async deleteUnusedSince(date: Date): Promise<void> {
+    for (const [key, data] of this.attempts) {
+      if (!data.dates.every((attempt) => attempt <= date)) continue;
+      this.unitOfWork.onRollback(() => this.attempts.set(key, data));
+      this.attempts.delete(key);
+    }
+  }
 }

@@ -60,6 +60,11 @@ export class JournalEntry {
     return new JournalEntry(data);
   }
 
+  /** Recupera un asiento guardado. */
+  static restore(data: JournalEntryData): JournalEntry {
+    return new JournalEntry(data);
+  }
+
   get date(): Date {
     return new Date(this.timestamp);
   }

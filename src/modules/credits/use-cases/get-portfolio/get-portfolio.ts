@@ -38,9 +38,7 @@ export class GetPortfolio {
   ) {}
 
   async execute(): Promise<Portfolio> {
-    const credits = (await this.credits.findOpen()).filter(
-      ({ status }) => status === 'active' || status === 'overdue',
-    );
+    const credits = await this.credits.findActive();
     const balances = await this.accounting.getBalances();
     const commissions = net(balances, 'commission-income', 'credit');
     const lateFees = net(balances, 'late-fee-income', 'credit');

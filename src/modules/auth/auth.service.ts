@@ -209,6 +209,18 @@ export class AuthService {
     await this.sessions.delete(hashToken(token));
   }
 
+  /** Conserva los códigos e intentos recientes, que limitan los siguientes. */
+  async deleteExpired(): Promise<void> {
+    const now = this.clock.now();
+    const before = (minutes: number) =>
+      new Date(now.getTime() - minutes * 60_000);
+    await this.sessions.deleteExpired(now);
+    await this.codes.deleteExpired(before(loginCode.sendWindowMinutes));
+    await this.attempts.deleteUnusedSince(
+      before(passwordAttempts.windowMinutes),
+    );
+  }
+
   private async findAccount(id: string): Promise<Account> {
     const account = await this.accounts.findById(id);
     if (!account) throw new Error(`No existe la cuenta ${id}.`);

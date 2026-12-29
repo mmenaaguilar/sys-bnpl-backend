@@ -24,4 +24,12 @@ export class LoginCodeMemoryRepository implements LoginCodeRepository {
     const data = this.codes.get(email);
     return data && LoginCode.restore(data);
   }
+
+  async deleteExpired(until: Date): Promise<void> {
+    for (const [key, data] of this.codes) {
+      if (!(data.expiresAt <= until)) continue;
+      this.unitOfWork.onRollback(() => this.codes.set(key, data));
+      this.codes.delete(key);
+    }
+  }
 }

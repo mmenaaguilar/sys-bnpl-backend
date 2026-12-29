@@ -4,6 +4,10 @@ import { MerchantsService } from '../merchants/index.js';
 import { StartCharge } from '../payments/index.js';
 import { PurchaseRejectedError, RiskService } from '../risk/index.js';
 import {
+  CREDIT_REPOSITORY,
+  type CreditRepository,
+} from './contracts/credit-repository.interface.js';
+import {
   CreditNotFoundError,
   InstallmentNotPayableError,
   OrderNotAvailableError,
@@ -238,6 +242,34 @@ describe('Recorrido de una compra en cuotas', () => {
     expect((await t.creditOf(creditId)).status).toBe('active');
     expect(await orderStatus(orderId)).toBe('approved');
     expect((await t.balances())['installments-receivable']).toBe(225_00);
+  });
+
+  it('cuando todo está aplicado, las tareas no cargan ningún crédito', async () => {
+    const { creditId } = await t.requestCredit();
+    await t.payInstallment(creditId, 1);
+    const load = vi.spyOn(
+      t.app.get<CreditRepository>(CREDIT_REPOSITORY),
+      'findById',
+    );
+    await t.runJobs();
+
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it('un reembolso cuyo evento falló se registra después, una vez', async () => {
+    const { orderId, creditId } = await t.requestCredit();
+    await t.payInstallment(creditId, 1);
+    await t.app.get(RequestReturn).execute(STORE, orderId);
+    vi.spyOn(t.app.get(AccountingService), 'record').mockRejectedValueOnce(
+      new Error('fallo'),
+    );
+    await t.runPaymentJobs();
+    expect((await t.balances())['refunds-payable']).toBe(-75_00);
+
+    t.advanceDays(30);
+    await t.runJobs();
+    await t.runJobs();
+    expect(await t.balances()).toEqual({});
   });
 
   it('anula la compra sin iniciar cuando vence el plazo', async () => {

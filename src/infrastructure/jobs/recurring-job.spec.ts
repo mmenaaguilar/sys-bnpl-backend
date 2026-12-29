@@ -29,6 +29,23 @@ describe('RecurringJob', () => {
     expect(work).toHaveBeenCalledTimes(2);
   });
 
+  it('con otro ritmo empieza al minuto y luego lo respeta', async () => {
+    class HourlyJob extends RecurringJob {
+      protected override readonly intervalMs = 3_600_000;
+      protected execute = hourly;
+    }
+    const hourly = vi.fn<() => Promise<void>>().mockResolvedValue();
+    const slow = new HourlyJob();
+    slow.onApplicationBootstrap();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(hourly).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(3_599_999);
+    expect(hourly).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(hourly).toHaveBeenCalledTimes(2);
+    slow.onModuleDestroy();
+  });
+
   it('no empieza otra vez si la anterior no terminó', async () => {
     work.mockReturnValueOnce(new Promise(() => {}));
     await vi.advanceTimersByTimeAsync(180_000);

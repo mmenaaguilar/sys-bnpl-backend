@@ -57,6 +57,13 @@ export class Refund {
     };
   }
 
+  /** Indica si es la primera vez. */
+  markApplied(now: Date): boolean {
+    if (this.data.status !== 'completed' || this.data.appliedAt) return false;
+    this.data = { ...this.data, appliedAt: now };
+    return true;
+  }
+
   retry(): void {
     this.assertStatus('failed');
     this.data = { ...this.data, status: 'requested' };

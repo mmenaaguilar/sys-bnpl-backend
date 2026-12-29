@@ -7,6 +7,10 @@ export const environment = {
       '',
     );
   },
+  /** Conexión a PostgreSQL, o `undefined` para guardar en memoria. */
+  get databaseUrl(): string | undefined {
+    return process.env.DATABASE_URL || undefined;
+  },
   /** Correo de quien administra sys-bnpl, o `undefined` si no hay nadie. */
   get adminEmail(): string | undefined {
     return process.env.ADMIN_EMAIL?.trim().toLowerCase() || undefined;

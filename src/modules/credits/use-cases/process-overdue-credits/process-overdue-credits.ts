@@ -7,6 +7,7 @@ import {
   UNIT_OF_WORK,
   type UnitOfWork,
 } from '../../../../infrastructure/contracts/unit-of-work.interface.js';
+import { processInBatches } from '../../../../kernel/batches.js';
 import { AccountingService } from '../../../accounting/index.js';
 import { GetPaymentHistory } from '../../../payments/index.js';
 import { RiskService } from '../../../risk/index.js';
@@ -31,17 +32,19 @@ export class ProcessOverdueCredits {
   ) {}
 
   async execute(): Promise<void> {
-    for (const { id, status } of await this.credits.findOpen()) {
-      if (status !== 'active' && status !== 'overdue') continue;
-      try {
-        await this.process(id);
-      } catch (error) {
-        this.logger.error(
-          `No se pudo revisar el atraso del crédito ${id}`,
-          error,
-        );
-      }
-    }
+    await processInBatches(
+      (page) => this.credits.findNewlyOverdue(this.clock.now(), page),
+      async (id) => {
+        try {
+          await this.process(id);
+        } catch (error) {
+          this.logger.error(
+            `No se pudo revisar el atraso del crédito ${id}`,
+            error,
+          );
+        }
+      },
+    );
   }
 
   /** Lo omite si hay un pago abierto, incierto o por aplicar. */

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { persisted } from '../../infrastructure/adapters/persistence.js';
 import { environment } from '../../config/environment.js';
 import {
   CLOCK,
@@ -11,6 +12,9 @@ import { ExchangeRatesMemory } from './adapters/memory/exchange-rates-memory.js'
 import { PaymentMemoryRepository } from './adapters/memory/payment-memory.repository.js';
 import { RefundMemoryRepository } from './adapters/memory/refund-memory.repository.js';
 import { WebhookMemoryRepository } from './adapters/memory/webhook-memory.repository.js';
+import { PaymentPostgresRepository } from './adapters/postgres/payment-postgres.repository.js';
+import { RefundPostgresRepository } from './adapters/postgres/refund-postgres.repository.js';
+import { WebhookPostgresRepository } from './adapters/postgres/webhook-postgres.repository.js';
 import { MercadoPagoGateway } from './adapters/mercado-pago/mercado-pago.gateway.js';
 import { PaymentGatewaysRegistry } from './adapters/payment-gateways.registry.js';
 import { PaypalGateway } from './adapters/paypal/paypal.gateway.js';
@@ -23,6 +27,7 @@ import { PAYMENT_REPOSITORY } from './contracts/payment-repository.interface.js'
 import { REFUND_REPOSITORY } from './contracts/refund-repository.interface.js';
 import { WEBHOOK_REPOSITORY } from './contracts/webhook-repository.interface.js';
 import { ChangePaymentMethod } from './use-cases/change-payment-method/change-payment-method.js';
+import { DeliverResults } from './use-cases/deliver-results/deliver-results.js';
 import { GetPaymentHistory } from './use-cases/get-payment-history/get-payment-history.js';
 import { GetPaymentMethods } from './use-cases/get-payment-methods/get-payment-methods.js';
 import { ProcessRefunds } from './use-cases/process-refunds/process-refunds.js';
@@ -40,6 +45,7 @@ import { VerifyPendingAttempts } from './use-cases/verify-pending-attempts/verif
     VerifyPendingAttempts,
     RequestRefund,
     ProcessRefunds,
+    DeliverResults,
     GetPaymentHistory,
     GetPaymentMethods,
     PaymentsJobs,
@@ -71,11 +77,23 @@ import { VerifyPendingAttempts } from './use-cases/verify-pending-attempts/verif
       },
       inject: [SimulatedGateway, CLOCK],
     },
-    { provide: PAYMENT_REPOSITORY, useClass: PaymentMemoryRepository },
-    { provide: REFUND_REPOSITORY, useClass: RefundMemoryRepository },
-    { provide: WEBHOOK_REPOSITORY, useClass: WebhookMemoryRepository },
+    persisted(
+      PAYMENT_REPOSITORY,
+      PaymentMemoryRepository,
+      PaymentPostgresRepository,
+    ),
+    persisted(
+      REFUND_REPOSITORY,
+      RefundMemoryRepository,
+      RefundPostgresRepository,
+    ),
+    persisted(
+      WEBHOOK_REPOSITORY,
+      WebhookMemoryRepository,
+      WebhookPostgresRepository,
+    ),
     { provide: EXCHANGE_RATES, useClass: ExchangeRatesMemory },
   ],
-  exports: [StartCharge, RequestRefund, GetPaymentHistory],
+  exports: [StartCharge, RequestRefund, GetPaymentHistory, DeliverResults],
 })
 export class PaymentsModule {}

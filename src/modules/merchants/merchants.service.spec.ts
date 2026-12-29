@@ -213,9 +213,12 @@ describe('MerchantsService', () => {
 
     await merchants.sendPendingNotices();
     await merchants.sendPendingNotices();
-    expect(send.mock.calls.map(([, notice]) => notice)).toMatchObject([
-      { type: 'order.approved', merchantOrderId: 'A-1' },
-      { type: 'order.cancelled', merchantOrderId: 'A-2' },
+    const sent = send.mock.calls.map(
+      ([, { type, merchantOrderId }]) => `${merchantOrderId} ${type}`,
+    );
+    expect(sent.toSorted()).toEqual([
+      'A-1 order.approved',
+      'A-2 order.cancelled',
     ]);
   });
 

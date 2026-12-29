@@ -10,6 +10,7 @@ import {
 import { Money } from '../src/kernel/money/money.js';
 import { AccountingService } from '../src/modules/accounting/index.js';
 import { CreditsJobs } from '../src/modules/credits/adapters/jobs/credits.jobs.js';
+import { OverdueJobs } from '../src/modules/credits/adapters/jobs/overdue.jobs.js';
 import { GetMyCredits } from '../src/modules/credits/use-cases/get-my-credits/get-my-credits.js';
 import { RequestCredit } from '../src/modules/credits/use-cases/request-credit/request-credit.js';
 import { StartInstallmentPayment } from '../src/modules/credits/use-cases/start-installment-payment/start-installment-payment.js';
@@ -62,12 +63,11 @@ export async function createCredits() {
     });
     return orderId;
   };
+  const requestFor = (customerId: string, orderId: string) =>
+    app.get(RequestCredit).execute({ customerId, orderId, acceptsTerms: true });
   const requestCredit = async (customerId = 'ana', cents?: number) => {
     const orderId = await registerOrder(cents);
-    const creditId = await app
-      .get(RequestCredit)
-      .execute({ customerId, orderId, acceptsTerms: true });
-    return { orderId, creditId };
+    return { orderId, creditId: await requestFor(customerId, orderId) };
   };
   /** Abre el cobro de una cuota y devuelve su código en la pasarela. */
   const openPayment = async (
@@ -81,8 +81,9 @@ export async function createCredits() {
     if (outcome.status !== 'ready') throw new Error(outcome.status);
     return outcome.paymentUrl.split('/').at(-1) ?? '';
   };
-  const sendWebhook = (code: string) =>
-    app.get(ProcessWebhook).execute('simulated', gateway.createWebhook(code));
+  const deliver = (webhook: ReturnType<SimulatedGateway['createWebhook']>) =>
+    app.get(ProcessWebhook).execute('simulated', webhook);
+  const sendWebhook = (code: string) => deliver(gateway.createWebhook(code));
   const payInstallment = async (
     creditId: string,
     number: number,
@@ -100,11 +101,16 @@ export async function createCredits() {
     merchants,
     notifications,
     registerOrder,
+    requestFor,
     requestCredit,
+    deliver,
     openPayment,
     sendWebhook,
     payInstallment,
-    runJobs: () => app.get(CreditsJobs).run(),
+    runJobs: async () => {
+      await app.get(CreditsJobs).run();
+      await app.get(OverdueJobs).run();
+    },
     runPaymentJobs: () => app.get(PaymentsJobs).run(),
     creditOf: async (creditId: string, customerId = 'ana') => {
       const credit = await app.get(GetMyCredits).findOne(customerId, creditId);

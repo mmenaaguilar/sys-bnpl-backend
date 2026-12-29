@@ -32,4 +32,12 @@ export class SessionMemoryRepository implements SessionRepository {
     );
     for (const { tokenHash } of others) await this.delete(tokenHash);
   }
+
+  async deleteExpired(until: Date): Promise<void> {
+    for (const [key, data] of this.sessions) {
+      if (!(data.expiresAt <= until)) continue;
+      this.unitOfWork.onRollback(() => this.sessions.set(key, data));
+      this.sessions.delete(key);
+    }
+  }
 }
