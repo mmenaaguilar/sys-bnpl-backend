@@ -90,7 +90,7 @@ export class StripeGateway implements PaymentGateway {
       {
         mode: 'payment',
         client_reference_id: attemptId,
-        'payment_method_types[0]': 'card',
+        'allowed_payment_method_types[0]': 'card',
         'line_items[0][quantity]': '1',
         'line_items[0][price_data][currency]': 'pen',
         'line_items[0][price_data][unit_amount]': String(amount.cents),

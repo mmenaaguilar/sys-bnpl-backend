@@ -44,6 +44,7 @@ describe('StripeGateway', () => {
     expect(Object.fromEntries(call?.fields ?? [])).toMatchObject({
       mode: 'payment',
       client_reference_id: 'attempt-1',
+      'allowed_payment_method_types[0]': 'card',
       'line_items[0][price_data][currency]': 'pen',
       'line_items[0][price_data][unit_amount]': '7505',
       expires_at: String(Date.parse('2026-01-10T12:40:00Z') / 1000),
