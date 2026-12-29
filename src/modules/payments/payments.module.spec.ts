@@ -29,4 +29,13 @@ describe('PaymentsModule', () => {
       UnsupportedPaymentMethodError,
     );
   });
+
+  it('ofrece PayPal solo si está configurado', async () => {
+    vi.stubEnv('PAYPAL_CLIENT_ID', 'cliente');
+    vi.stubEnv('PAYPAL_CLIENT_SECRET', 'secreto');
+    expect((await gatewaysWith('')).list()).toEqual(['simulated', 'paypal']);
+
+    vi.stubEnv('PAYPAL_CLIENT_SECRET', '');
+    expect((await gatewaysWith('')).list()).toEqual(['simulated']);
+  });
 });

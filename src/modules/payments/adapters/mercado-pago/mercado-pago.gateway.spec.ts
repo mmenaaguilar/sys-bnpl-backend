@@ -149,6 +149,17 @@ describe('MercadoPagoGateway', () => {
     ).toMatchObject({ status: 'approved', amount });
   });
 
+  it('sin el código también encuentra y cierra el cobro', async () => {
+    await createOrder();
+
+    expect(await app.gateway.findCharge({ attemptId: 'attempt-1' })).toEqual({
+      status: 'pending',
+    });
+    expect(await app.gateway.closeCharge({ attemptId: 'attempt-1' })).toEqual({
+      status: 'closed',
+    });
+  });
+
   it('no cierra un pago que Mercado Pago está revisando', async () => {
     const gatewayCode = await createOrder();
     app.update(gatewayCode, { status: 'processing' });

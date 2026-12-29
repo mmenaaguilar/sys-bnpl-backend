@@ -13,6 +13,7 @@ import { RefundMemoryRepository } from './adapters/memory/refund-memory.reposito
 import { WebhookMemoryRepository } from './adapters/memory/webhook-memory.repository.js';
 import { MercadoPagoGateway } from './adapters/mercado-pago/mercado-pago.gateway.js';
 import { PaymentGatewaysRegistry } from './adapters/payment-gateways.registry.js';
+import { PaypalGateway } from './adapters/paypal/paypal.gateway.js';
 import { SimulatedController } from './adapters/simulated/simulated.controller.js';
 import { SimulatedGateway } from './adapters/simulated/simulated.gateway.js';
 import { EXCHANGE_RATES } from './contracts/exchange-rates.interface.js';
@@ -51,7 +52,7 @@ import { VerifyPendingAttempts } from './use-cases/verify-pending-attempts/verif
     {
       provide: PAYMENT_GATEWAYS,
       useFactory: (simulated: SimulatedGateway, clock: Clock) => {
-        const { mercadoPago } = environment;
+        const { mercadoPago, paypal } = environment;
         return new PaymentGatewaysRegistry([
           simulated,
           ...(mercadoPago
@@ -61,6 +62,9 @@ import { VerifyPendingAttempts } from './use-cases/verify-pending-attempts/verif
                   now: () => clock.now(),
                 }),
               ]
+            : []),
+          ...(paypal
+            ? [new PaypalGateway({ ...paypal, now: () => clock.now() })]
             : []),
         ]);
       },

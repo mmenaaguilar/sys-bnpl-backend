@@ -1,6 +1,5 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { ServiceUnavailableException } from '@nestjs/common';
-import { Money } from '../../../../kernel/money/money.js';
 import type {
   ChargeQuery,
   ChargeRequest,
@@ -14,6 +13,7 @@ import type {
   ChargeState,
 } from '../../domain/payment/payment.model.js';
 import type { RefundResult } from '../../domain/refund/refund.model.js';
+import { fromDecimal, toDecimal } from '../decimal-money.js';
 import { MercadoPagoClient } from './mercado-pago.client.js';
 import type {
   MercadoPagoOptions,
@@ -35,17 +35,6 @@ const REJECTIONS: Readonly<Record<string, string>> = {
   rejected_by_issuer: 'Tu banco rechazó el pago.',
 };
 
-const toDecimal = ({ cents }: Money) =>
-  `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`;
-
-function toSoles(decimal: string | undefined): Money | undefined {
-  const [, units, fraction = ''] =
-    /^(\d+)(?:\.(\d{1,2}))?$/.exec(decimal ?? '') ?? [];
-  return units === undefined
-    ? undefined
-    : Money.of(Number(units) * 100 + Number(fraction.padEnd(2, '0')), 'PEN');
-}
-
 /** Traduce la situación de una order. */
 function toState(order: MercadoPagoOrder): ChargeState {
   switch (order.status) {
@@ -54,7 +43,7 @@ function toState(order: MercadoPagoOrder): ChargeState {
     case 'processing':
       return { status: 'pending' };
     case 'processed': {
-      const amount = toSoles(order.total_paid_amount);
+      const amount = fromDecimal(order.total_paid_amount, 'PEN');
       return amount && (order.currency ?? 'PEN') === 'PEN'
         ? { status: 'approved', gatewayCode: order.id, amount }
         : { status: 'unknown' };
