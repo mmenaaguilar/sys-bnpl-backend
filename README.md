@@ -60,6 +60,7 @@ Hasta que exista el módulo `auth`, el usuario se indica con las cabeceras `x-us
 - `GET /credits/portfolio`: deuda, mora, pérdidas y ganancia. Solo con el rol `admin`.
 - `GET /settlements`: lo pagado a la tienda, solo con el rol `merchant`.
 - `GET /payments/:reference`: historial de un pago, solo para su cliente.
+- `POST /payments/:reference/verify`: consulta a la pasarela un pago en espera, cuando el cliente vuelve.
 - `POST /payments/:reference/method`: cierra el intento abierto y abre otro. Cuerpo: `{ "method": "simulated" }`.
 - `POST /webhooks/:method`: avisos firmados de las pasarelas.
 - `GET /simulated-gateway/charges/:code`: estado de un cobro simulado.

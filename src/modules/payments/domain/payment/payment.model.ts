@@ -26,6 +26,8 @@ export interface PaymentAttemptData {
   readonly status: AttemptStatus;
   readonly startedAt: Date;
   readonly expiresAt: Date;
+  /** Última vez que el cliente pidió consultarlo a la pasarela. */
+  readonly checkedAt?: Date;
   readonly gatewayCode?: string;
   readonly paymentUrl?: string;
   readonly reason?: string;
