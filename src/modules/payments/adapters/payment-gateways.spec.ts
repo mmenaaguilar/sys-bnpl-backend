@@ -1,3 +1,4 @@
+import { createMercadoPago } from '../../../../test/mercado-pago.fixture.js';
 import { Money } from '../../../kernel/money/money.js';
 import type {
   PaymentGateway,
@@ -13,6 +14,8 @@ interface GatewayCase {
     readonly gateway: PaymentGateway;
     readonly pay: (code: string) => void;
     readonly webhook: (code: string) => WebhookRequest;
+    /** Cambia una parte del aviso que cubre la firma. */
+    readonly alter: (webhook: WebhookRequest) => WebhookRequest;
     readonly disconnect: () => void;
   };
 }
@@ -27,7 +30,29 @@ const cases: GatewayCase[] = [
         gateway,
         pay: (code) => gateway.pay(code),
         webhook: (code) => gateway.createWebhook(code),
+        alter: (webhook) => ({
+          ...webhook,
+          rawBody: Buffer.concat([webhook.rawBody, Buffer.from(' ')]),
+        }),
         disconnect: () => gateway.simulate({ offline: true }),
+      };
+    },
+  },
+  {
+    name: 'mercado-pago',
+    create: () => {
+      const { gateway, pay, webhook, disconnect } = createMercadoPago();
+      return {
+        gateway,
+        pay,
+        webhook,
+        alter: (request) => ({
+          ...request,
+          rawBody: Buffer.from(
+            JSON.stringify({ type: 'order', data: { id: 'ORDTST2' } }),
+          ),
+        }),
+        disconnect,
       };
     },
   },
@@ -104,12 +129,9 @@ describe.each(cases)('Pasarela $name', ({ create }) => {
       attemptId: 'attempt-1',
     });
     const invalid = { status: 'invalid-signature' };
-    expect(
-      await setup.gateway.readWebhook({
-        ...webhook,
-        rawBody: Buffer.concat([webhook.rawBody, Buffer.from(' ')]),
-      }),
-    ).toEqual(invalid);
+    expect(await setup.gateway.readWebhook(setup.alter(webhook))).toEqual(
+      invalid,
+    );
     expect(
       await setup.gateway.readWebhook({ ...webhook, headers: {} }),
     ).toEqual(invalid);
@@ -138,6 +160,7 @@ describe('PaymentGatewaysRegistry', () => {
     const gateway = new SimulatedGateway();
     const registry = new PaymentGatewaysRegistry([gateway]);
 
+    expect(registry.list()).toEqual(['simulated']);
     expect(registry.get('simulated')).toBe(gateway);
     expect(() => registry.get('cash')).toThrow(UnsupportedPaymentMethodError);
   });
