@@ -121,7 +121,11 @@ ALTER TABLE ONLY merchants.settlements
 
 CREATE INDEX merchants_owner_id_sequence_idx ON merchants.merchants USING btree (owner_id, sequence);
 
+CREATE INDEX notices_order_id_idx ON merchants.notices USING btree (order_id);
+
 CREATE INDEX notices_to_send ON merchants.notices USING btree (next_attempt_at) WHERE (delivered_at IS NULL);
+
+CREATE INDEX orders_merchant_id_sequence_idx ON merchants.orders USING btree (merchant_id, sequence);
 
 CREATE INDEX settlements_merchant_id_sequence_idx ON merchants.settlements USING btree (merchant_id, sequence);
 

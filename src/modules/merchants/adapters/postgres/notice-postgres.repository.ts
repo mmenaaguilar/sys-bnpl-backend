@@ -57,12 +57,19 @@ export class NoticePostgresRepository implements NoticeRepository {
   }
 
   async findById(id: string): Promise<Notice | undefined> {
-    const [row] = await this.database.query<NoticeRow>(
-      'SELECT * FROM merchants.notices WHERE id = $1',
-      [id],
+    return (await this.findWhere('id = $1', id))[0];
+  }
+
+  findByOrders(orderIds: readonly string[]): Promise<Notice[]> {
+    return this.findWhere('order_id = ANY ($1)', orderIds);
+  }
+
+  private async findWhere(condition: string, value: unknown) {
+    const rows = await this.database.query<NoticeRow>(
+      `SELECT * FROM merchants.notices WHERE ${condition} ORDER BY sequence`,
+      [value],
     );
-    return (
-      row &&
+    return rows.map((row) =>
       Notice.restore({
         id: row.id,
         merchantId: row.merchant_id,
@@ -73,7 +80,7 @@ export class NoticePostgresRepository implements NoticeRepository {
         failures: row.failures,
         nextAttemptAt: row.next_attempt_at,
         deliveredAt: optional(row.delivered_at),
-      })
+      }),
     );
   }
 }

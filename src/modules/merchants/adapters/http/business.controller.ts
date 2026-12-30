@@ -12,6 +12,7 @@ import { AllowRoles } from '../../../../infrastructure/auth/access.decorators.js
 import type { AuthenticatedUser } from '../../../../infrastructure/auth/authenticated-user.js';
 import { CurrentUser } from '../../../../infrastructure/auth/current-user.decorator.js';
 import type { MerchantSettings } from '../../domain/merchant/merchant.model.js';
+import { MerchantActivityService } from '../../merchant-activity.service.js';
 import { MerchantAccountsService } from '../../merchant-accounts.service.js';
 
 const MAX_TEXT_LENGTH = 500;
@@ -21,7 +22,10 @@ const MAX_ORIGINS = 20;
 @AllowRoles('customer')
 @Controller('business/merchants')
 export class BusinessController {
-  constructor(private readonly accounts: MerchantAccountsService) {}
+  constructor(
+    private readonly accounts: MerchantAccountsService,
+    private readonly activity: MerchantActivityService,
+  ) {}
 
   @Get()
   findOwn(@CurrentUser() user: AuthenticatedUser) {
@@ -40,6 +44,27 @@ export class BusinessController {
     @Body() body: unknown,
   ) {
     return this.accounts.update(user.id, id, parseSettings(body));
+  }
+
+  @Get(':id/activity')
+  getActivity(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.activity.get(user.id, id);
+  }
+
+  @Post(':id/notices/:noticeId/resend')
+  @HttpCode(204)
+  resendNotice(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Param('noticeId') noticeId: string,
+  ) {
+    return this.activity.resendNotice(user.id, id, noticeId);
+  }
+
+  @Post(':id/test-notice')
+  @HttpCode(200)
+  sendTest(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.activity.sendTest(user.id, id);
   }
 
   @Post(':id/key')

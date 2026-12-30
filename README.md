@@ -148,6 +148,9 @@ Una persona con cuenta registra hasta 5 tiendas. Cada una espera la aprobación 
 - `GET` y `POST /business/merchants`: ver las propias y registrar una. Cuerpo: `{ "name": "...", "returnOrigins": ["https://tienda.pe"], "webhookUrl": "https://tienda.pe/avisos" }`. La respuesta incluye `key` y `webhookSecret`, que no se vuelven a mostrar.
 - `PUT /business/merchants/:id`: cambiar nombre y direcciones.
 - `POST /business/merchants/:id/key` y `.../webhook-secret`: crear otra clave; la anterior deja de servir.
+- `GET /business/merchants/:id/activity`: totales y los últimos 100 pedidos, con el estado de su aviso.
+- `POST /business/merchants/:id/notices/:noticeId/resend`: volver a enviar un aviso que no llegó.
+- `POST /business/merchants/:id/test-notice`: enviar un aviso de tipo `test` y ver cómo respondió la tienda.
 - `GET /admin/merchants`, `POST /admin/merchants/:id/activate` y `.../suspend`: solo el administrador.
 
 De la clave solo se guarda su hash. La clave de firma se guarda cifrada con `ENCRYPTION_KEY` (32 bytes en hexadecimal), obligatoria con PostgreSQL. Si la pierdes, cada tienda debe crear otra clave de firma. Fuera de desarrollo solo se aceptan direcciones públicas con `https`.

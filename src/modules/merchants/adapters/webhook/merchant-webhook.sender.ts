@@ -1,9 +1,12 @@
-import { createHmac } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { request as requestHttp } from 'node:http';
 import { request as requestHttps } from 'node:https';
 import { isIP } from 'node:net';
 import { Logger } from '@nestjs/common';
-import type { MerchantWebhook } from '../../contracts/merchant-webhook.interface.js';
+import type {
+  MerchantWebhook,
+  TestDelivery,
+} from '../../contracts/merchant-webhook.interface.js';
 import type { MerchantData } from '../../domain/merchant/merchant.model.js';
 import type { NoticeData } from '../../domain/notice/notice.model.js';
 import { publicLookup } from './public-lookup.js';
@@ -11,6 +14,7 @@ import { publicLookup } from './public-lookup.js';
 export const SIGNATURE_HEADER = 'x-sys-bnpl-signature';
 
 const TIMEOUT_MS = 5_000;
+const isSuccess = (status: number) => status >= 200 && status < 300;
 
 /**
  * Envía el aviso con la firma `t=<segundos>,v1=<HMAC-SHA256 de "t.cuerpo">`.
@@ -27,23 +31,14 @@ export class MerchantWebhookSender implements MerchantWebhook {
     notice: NoticeData,
     now: Date,
   ): Promise<boolean> {
-    const body = JSON.stringify({
-      id: notice.id,
-      type: notice.type,
-      orderId: notice.orderId,
-      merchantOrderId: notice.merchantOrderId,
-      createdAt: notice.createdAt,
-    });
-    const timestamp = Math.floor(now.getTime() / 1_000);
-    const signature = createHmac('sha256', merchant.webhookSecret)
-      .update(`${timestamp}.${body}`)
-      .digest('hex');
-
+    const { id, type, orderId, merchantOrderId, createdAt } = notice;
     try {
-      const status = await this.post(new URL(merchant.webhookUrl), body, {
-        [SIGNATURE_HEADER]: `t=${timestamp},v1=${signature}`,
-      });
-      if (status >= 200 && status < 300) return true;
+      const status = await this.deliver(
+        merchant,
+        { id, type, orderId, merchantOrderId, createdAt },
+        now,
+      );
+      if (isSuccess(status)) return true;
       this.logger.warn(
         `La tienda ${merchant.id} respondió ${status} al aviso ${notice.id}`,
       );
@@ -53,6 +48,31 @@ export class MerchantWebhookSender implements MerchantWebhook {
       );
     }
     return false;
+  }
+
+  async sendTest(merchant: MerchantData, now: Date): Promise<TestDelivery> {
+    const content = { id: randomUUID(), type: 'test', createdAt: now };
+    try {
+      const status = await this.deliver(merchant, content, now);
+      return { delivered: isSuccess(status), status };
+    } catch {
+      return { delivered: false };
+    }
+  }
+
+  private deliver(
+    merchant: MerchantData,
+    content: object,
+    now: Date,
+  ): Promise<number> {
+    const body = JSON.stringify(content);
+    const timestamp = Math.floor(now.getTime() / 1_000);
+    const signature = createHmac('sha256', merchant.webhookSecret)
+      .update(`${timestamp}.${body}`)
+      .digest('hex');
+    return this.post(new URL(merchant.webhookUrl), body, {
+      [SIGNATURE_HEADER]: `t=${timestamp},v1=${signature}`,
+    });
   }
 
   /** Devuelve el estado de la respuesta. No sigue redirecciones. */

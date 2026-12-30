@@ -72,7 +72,7 @@ describe('MerchantsService', () => {
       merchantRepository,
       new OrderMemoryRepository(unitOfWork),
       new NoticeMemoryRepository(unitOfWork),
-      { send },
+      { send, sendTest: vi.fn<MerchantWebhook['sendTest']>() },
       { record, reverse } as unknown as AccountingService,
       unitOfWork,
       new MemoryEventBus(unitOfWork),

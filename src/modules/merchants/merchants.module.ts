@@ -8,6 +8,7 @@ import { AccountingModule } from '../accounting/index.js';
 import { AdminMerchantsController } from './adapters/http/admin-merchants.controller.js';
 import { BusinessController } from './adapters/http/business.controller.js';
 import { MerchantPostgresRepository } from './adapters/postgres/merchant-postgres.repository.js';
+import { MerchantActivityService } from './merchant-activity.service.js';
 import { MerchantAccountsService } from './merchant-accounts.service.js';
 import { MerchantKeyAuthenticator } from './adapters/http/merchant-key.authenticator.js';
 import { MerchantsListener } from './adapters/events/merchants.listener.js';
@@ -36,6 +37,7 @@ import { MerchantsService } from './merchants.service.js';
   providers: [
     MerchantsService,
     MerchantAccountsService,
+    MerchantActivityService,
     MerchantsJobs,
     MerchantKeyAuthenticator,
     MerchantsListener,
