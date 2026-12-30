@@ -347,6 +347,12 @@ describe('Recorrido de una compra en cuotas', () => {
       status: 'overdue',
       overdueBalance: pen(80_00),
     });
+    expect(await t.app.get(GetPortfolio).execute()).toMatchObject({
+      activeCredits: 1,
+      overdueCredits: 1,
+      outstanding: pen(230_00),
+      overdue: pen(80_00),
+    });
     expect(await assess()).toMatchObject({ reason: 'blocked' });
 
     await t.payInstallment(creditId, 2);

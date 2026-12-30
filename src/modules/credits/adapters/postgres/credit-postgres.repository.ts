@@ -5,7 +5,10 @@ import {
   toMoney,
 } from '../../../../infrastructure/adapters/postgres/rows.js';
 import type { Page } from '../../../../kernel/batches.js';
-import type { CreditRepository } from '../../contracts/credit-repository.interface.js';
+import type {
+  ActiveCreditTotals,
+  CreditRepository,
+} from '../../contracts/credit-repository.interface.js';
 import type {
   CreditStatus,
   InstallmentStatus,
@@ -118,8 +121,27 @@ export class CreditPostgresRepository implements CreditRepository {
     return this.findWhere('customer_id = $1', customerId);
   }
 
-  findActive(): Promise<Credit[]> {
-    return this.findWhere(`status IN ('active', 'overdue')`);
+  async sumActive(): Promise<ActiveCreditTotals> {
+    const [row] = await this.database.query<Record<string, number>>(
+      `SELECT
+         count(DISTINCT credit.id) AS active,
+         count(DISTINCT credit.id) FILTER (WHERE credit.status = 'overdue')
+           AS overdue,
+         coalesce(sum(item.amount_cents + item.late_fee_cents), 0)::bigint
+           AS outstanding_cents,
+         coalesce(sum(item.amount_cents + item.late_fee_cents)
+           FILTER (WHERE item.status = 'overdue'), 0)::bigint AS overdue_cents
+       FROM credits.credits credit
+       JOIN credits.installments item ON item.credit_id = credit.id
+         AND item.status IN ('pending', 'overdue')
+       WHERE credit.status IN ('active', 'overdue') AND credit.currency = 'PEN'`,
+    );
+    return {
+      activeCredits: row?.active ?? 0,
+      overdueCredits: row?.overdue ?? 0,
+      outstanding: toMoney(row?.outstanding_cents ?? 0, 'PEN'),
+      overdue: toMoney(row?.overdue_cents ?? 0, 'PEN'),
+    };
   }
 
   findNotStarted(createdUntil: Date, page: Page): Promise<string[]> {
