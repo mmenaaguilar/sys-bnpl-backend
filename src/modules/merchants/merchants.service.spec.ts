@@ -18,6 +18,7 @@ import {
   OrderNotFoundError,
 } from './domain/order/order.errors.js';
 import type { NewOrder } from './domain/order/order.model.js';
+import { TeamMemoryRepository } from './adapters/memory/team-memory.repository.js';
 import { describeKey } from './merchant-accounts.service.js';
 import { MerchantsService } from './merchants.service.js';
 
@@ -78,6 +79,7 @@ describe('MerchantsService', () => {
       new MemoryEventBus(unitOfWork),
       { notify },
       { now: () => new Date(now) },
+      new TeamMemoryRepository(unitOfWork),
     );
   });
 

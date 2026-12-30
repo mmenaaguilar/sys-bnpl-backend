@@ -48,6 +48,9 @@ export const businessRules = {
     commissionPercent: 8,
     /** Tiendas que puede registrar una misma persona. */
     maxPerOwner: 5,
+    maxCollaborators: 10,
+    /** Días que sirve la invitación a un colaborador. */
+    invitationDays: 7,
     /** Fallos de un aviso a la tienda antes de alertar al administrador. */
     maxNoticeFailures: 10,
   },

@@ -48,6 +48,6 @@ export class TooManyMerchantsError extends DomainError {
 
 export class OwnMerchantPurchaseError extends DomainError {
   constructor() {
-    super('No puedes comprar en cuotas en tu propia tienda.');
+    super('No puedes comprar en cuotas en una tienda que manejas.');
   }
 }

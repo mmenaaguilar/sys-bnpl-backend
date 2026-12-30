@@ -36,7 +36,14 @@ import {
   ORDER_REPOSITORY,
   type OrderRepository,
 } from './contracts/order-repository.interface.js';
-import { MerchantNotFoundError } from './domain/merchant/merchant.errors.js';
+import {
+  TEAM_REPOSITORY,
+  type TeamRepository,
+} from './contracts/team-repository.interface.js';
+import {
+  MerchantNotFoundError,
+  OwnMerchantPurchaseError,
+} from './domain/merchant/merchant.errors.js';
 import type { Merchant } from './domain/merchant/merchant.js';
 import {
   NOTICE_READY,
@@ -72,6 +79,7 @@ export class MerchantsService {
     @Inject(EVENT_BUS) private readonly events: EventBus,
     @Inject(NOTIFIER) private readonly notifier: Notifier,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(TEAM_REPOSITORY) private readonly team: TeamRepository,
   ) {}
 
   /** Identifica a una tienda por su clave secreta. */
@@ -128,12 +136,15 @@ export class MerchantsService {
     );
   }
 
-  /** Falla si la tienda dejó de vender o si el cliente es su dueño. */
+  /** Falla si la tienda dejó de vender o si el cliente la maneja. */
   async assertCanBuy(orderId: string, customerId: string): Promise<void> {
     const { merchantId } = (await this.findOrder(orderId)).toData();
     const merchant = await this.merchants.findById(merchantId);
     if (!merchant) throw new MerchantNotFoundError();
     merchant.assertCanSellTo(customerId);
+    if (await this.team.isCollaborator(merchantId, customerId)) {
+      throw new OwnMerchantPurchaseError();
+    }
   }
 
   /**

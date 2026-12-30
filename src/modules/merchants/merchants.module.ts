@@ -10,6 +10,11 @@ import { AdminMerchantsController } from './adapters/http/admin-merchants.contro
 import { BusinessController } from './adapters/http/business.controller.js';
 import { MerchantPostgresRepository } from './adapters/postgres/merchant-postgres.repository.js';
 import { MerchantActivityService } from './merchant-activity.service.js';
+import { TeamController } from './adapters/http/team.controller.js';
+import { TeamMemoryRepository } from './adapters/memory/team-memory.repository.js';
+import { TeamPostgresRepository } from './adapters/postgres/team-postgres.repository.js';
+import { TEAM_REPOSITORY } from './contracts/team-repository.interface.js';
+import { MerchantTeamService } from './merchant-team.service.js';
 import { MerchantAccountsService } from './merchant-accounts.service.js';
 import { MerchantKeyAuthenticator } from './adapters/http/merchant-key.authenticator.js';
 import { MerchantsListener } from './adapters/events/merchants.listener.js';
@@ -33,12 +38,14 @@ import { MerchantsService } from './merchants.service.js';
   controllers: [
     MerchantsController,
     BusinessController,
+    TeamController,
     AdminMerchantsController,
   ],
   providers: [
     MerchantsService,
     MerchantAccountsService,
     MerchantActivityService,
+    MerchantTeamService,
     MerchantsJobs,
     MerchantKeyAuthenticator,
     MerchantsListener,
@@ -61,6 +68,7 @@ import { MerchantsService } from './merchants.service.js';
         return new MerchantPostgresRepository(database, cipher, demo);
       },
     },
+    persisted(TEAM_REPOSITORY, TeamMemoryRepository, TeamPostgresRepository),
     persisted(ORDER_REPOSITORY, OrderMemoryRepository, OrderPostgresRepository),
     persisted(
       NOTICE_REPOSITORY,

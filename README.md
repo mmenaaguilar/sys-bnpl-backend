@@ -154,7 +154,11 @@ Una persona con cuenta registra hasta 5 tiendas. Cada una espera la aprobación 
 - `GET /business/merchants/:id/activity`: totales y los últimos 100 pedidos, con el estado de su aviso.
 - `POST /business/merchants/:id/notices/:noticeId/resend`: volver a enviar un aviso que no llegó.
 - `POST /business/merchants/:id/test-notice`: enviar un aviso de tipo `test` y ver cómo respondió la tienda.
+- `GET /business/merchants/:id/team`, `POST .../invitations` con `{ "email": "..." }`, `DELETE .../invitations/:invitationId` y `DELETE .../collaborators/:accountId`: colaboradores de la tienda, solo para el dueño. Un colaborador puede salir solo.
+- `GET /business/invitations/:id` y `POST .../accept`: ver y aceptar una invitación. Solo sirve con el correo invitado, durante 7 días.
 - `GET /admin/merchants`, `POST /admin/merchants/:id/activate` y `.../suspend`: solo el administrador.
+
+Un colaborador ve ventas y avisos, los reenvía o prueba, y cambia nombre y direcciones. No cambia las claves, los datos de la empresa ni los colaboradores, y no puede desvincular la tienda.
 
 De la clave solo se guarda su hash. La clave de firma se guarda cifrada con `ENCRYPTION_KEY` (32 bytes en hexadecimal), obligatoria con PostgreSQL. Si la pierdes, cada tienda debe crear otra clave de firma. Fuera de desarrollo solo se aceptan direcciones públicas con `https`.
 

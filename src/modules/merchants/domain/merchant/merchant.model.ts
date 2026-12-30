@@ -47,6 +47,11 @@ export interface MerchantData extends NewMerchant {
 /** Lo que se muestra de una tienda. No incluye sus claves. */
 export type MerchantSummary = Omit<MerchantData, 'keyHash' | 'webhookSecret'>;
 
+/** Una tienda y qué relación tiene con ella quien la mira. */
+export interface ManagedMerchant extends MerchantSummary {
+  readonly access: 'owner' | 'collaborator';
+}
+
 export interface AddressPolicy {
   /** Permite `localhost` y `http`, solo para desarrollar. */
   readonly allowsLocal: boolean;

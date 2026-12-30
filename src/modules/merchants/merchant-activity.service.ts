@@ -13,10 +13,6 @@ import {
   type UnitOfWork,
 } from '../../infrastructure/contracts/unit-of-work.interface.js';
 import {
-  MERCHANT_REPOSITORY,
-  type MerchantRepository,
-} from './contracts/merchant-repository.interface.js';
-import {
   MERCHANT_WEBHOOK,
   type MerchantWebhook,
   type TestDelivery,
@@ -29,14 +25,13 @@ import {
   ORDER_REPOSITORY,
   type OrderRepository,
 } from './contracts/order-repository.interface.js';
-import { MerchantNotFoundError } from './domain/merchant/merchant.errors.js';
-import type { Merchant } from './domain/merchant/merchant.js';
 import { NoticeNotFoundError } from './domain/notice/notice.errors.js';
 import {
   NOTICE_READY,
   type NoticeReady,
 } from './domain/notice/notice.events.js';
 import type { Notice } from './domain/notice/notice.js';
+import { MerchantAccountsService } from './merchant-accounts.service.js';
 import type {
   MerchantActivity,
   NoticeSummary,
@@ -46,14 +41,13 @@ const { commissionPercent, maxNoticeFailures } = businessRules.merchant;
 const RECENT_ORDERS = 100;
 
 /**
- * Lo que el dueño ve de su tienda: ventas, pagos y avisos. Para quien no es el
- * dueño, la tienda se comporta como si no existiera.
+ * Ventas, pagos y avisos de una tienda, para quienes la manejan. Para los demás
+ * se comporta como si no existiera.
  */
 @Injectable()
 export class MerchantActivityService {
   constructor(
-    @Inject(MERCHANT_REPOSITORY)
-    private readonly merchants: MerchantRepository,
+    private readonly accounts: MerchantAccountsService,
     @Inject(ORDER_REPOSITORY) private readonly orders: OrderRepository,
     @Inject(NOTICE_REPOSITORY) private readonly notices: NoticeRepository,
     @Inject(MERCHANT_WEBHOOK) private readonly webhook: MerchantWebhook,
@@ -62,8 +56,8 @@ export class MerchantActivityService {
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
-  async get(ownerId: string, merchantId: string): Promise<MerchantActivity> {
-    await this.findOwn(ownerId, merchantId);
+  async get(accountId: string, merchantId: string): Promise<MerchantActivity> {
+    await this.accounts.findManaged(accountId, merchantId);
     const orders = await this.orders.findRecent(merchantId, RECENT_ORDERS);
     const notices = new Map(
       (await this.notices.findByOrders(orders.map(({ id }) => id))).map(
@@ -94,11 +88,11 @@ export class MerchantActivityService {
 
   /** Vuelve a enviar enseguida un aviso que no ha llegado. */
   async resendNotice(
-    ownerId: string,
+    accountId: string,
     merchantId: string,
     noticeId: string,
   ): Promise<void> {
-    await this.findOwn(ownerId, merchantId);
+    await this.accounts.findManaged(accountId, merchantId);
     await this.unitOfWork.run(async () => {
       const notice = await this.notices.findById(noticeId);
       if (notice?.merchantId !== merchantId) throw new NoticeNotFoundError();
@@ -111,15 +105,9 @@ export class MerchantActivityService {
   }
 
   /** Envía un aviso de prueba firmado y cuenta cómo respondió la tienda. */
-  async sendTest(ownerId: string, merchantId: string): Promise<TestDelivery> {
-    const merchant = await this.findOwn(ownerId, merchantId);
+  async sendTest(accountId: string, merchantId: string): Promise<TestDelivery> {
+    const merchant = await this.accounts.findManaged(accountId, merchantId);
     return this.webhook.sendTest(merchant.toData(), this.clock.now());
-  }
-
-  private async findOwn(ownerId: string, id: string): Promise<Merchant> {
-    const merchant = await this.merchants.findById(id);
-    if (!merchant?.belongsTo(ownerId)) throw new MerchantNotFoundError();
-    return merchant;
   }
 }
 

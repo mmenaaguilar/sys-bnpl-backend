@@ -21,7 +21,7 @@ import { MerchantAccountsService } from '../../merchant-accounts.service.js';
 const MAX_TEXT_LENGTH = 500;
 const MAX_ORIGINS = 20;
 
-/** Tiendas de quien inició sesión. */
+/** Tiendas que maneja quien inició sesión, propias o como colaborador. */
 @AllowRoles('owner')
 @Controller('business/merchants')
 export class BusinessController {
@@ -30,9 +30,10 @@ export class BusinessController {
     private readonly activity: MerchantActivityService,
   ) {}
 
+  @AllowRoles('collaborator')
   @Get()
-  findOwn(@CurrentUser() user: AuthenticatedUser) {
-    return this.accounts.findOwn(user.id);
+  findManaged(@CurrentUser() user: AuthenticatedUser) {
+    return this.accounts.findManagedBy(user.id);
   }
 
   /** Con la primera, un cliente pasa a ser dueño. */
@@ -61,6 +62,7 @@ export class BusinessController {
     return this.accounts.close(user.id, id);
   }
 
+  @AllowRoles('collaborator')
   @Put(':id')
   update(
     @CurrentUser() user: AuthenticatedUser,
@@ -70,11 +72,13 @@ export class BusinessController {
     return this.accounts.update(user.id, id, parseSettings(body));
   }
 
+  @AllowRoles('collaborator')
   @Get(':id/activity')
   getActivity(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.activity.get(user.id, id);
   }
 
+  @AllowRoles('collaborator')
   @Post(':id/notices/:noticeId/resend')
   @HttpCode(204)
   resendNotice(
@@ -85,6 +89,7 @@ export class BusinessController {
     return this.activity.resendNotice(user.id, id, noticeId);
   }
 
+  @AllowRoles('collaborator')
   @Post(':id/test-notice')
   @HttpCode(200)
   sendTest(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {

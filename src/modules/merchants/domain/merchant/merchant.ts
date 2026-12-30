@@ -132,7 +132,7 @@ export class Merchant {
     if (this.data.status !== 'active') throw new MerchantNotActiveError();
   }
 
-  private assertOpen(): void {
+  assertOpen(): void {
     if (this.isClosed) throw new MerchantClosedError();
   }
 
