@@ -1,0 +1,6 @@
+CREATE SCHEMA auth;
+CREATE SCHEMA merchants;
+CREATE SCHEMA risk;
+CREATE SCHEMA credits;
+CREATE SCHEMA payments;
+CREATE SCHEMA accounting;
