@@ -1,16 +1,16 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { addAccounts, company } from '../../../test/accounts.fixture.js';
-import { createCredits, pen } from '../../../test/credits.fixture.js';
-import { MerchantNotFoundError } from './domain/merchant/merchant.errors.js';
-import { NoticeNotFoundError } from './domain/notice/notice.errors.js';
-import { MerchantAccountsService } from './merchant-accounts.service.js';
-import { MerchantActivityService } from './merchant-activity.service.js';
-import { MerchantsService } from './merchants.service.js';
+import { addAccounts, company } from '../../../../../test/accounts.fixture.js';
+import { createCredits, pen } from '../../../../../test/credits.fixture.js';
+import { MerchantNotFoundError } from '../../domain/merchant/merchant.errors.js';
+import { NoticeNotFoundError } from '../../domain/notice/notice.errors.js';
+import { StoresService } from '../stores/stores.service.js';
+import { ActivityService } from './activity.service.js';
+import { SalesService } from '../sales/sales.service.js';
 
 describe('Actividad de una tienda', () => {
   let t: Awaited<ReturnType<typeof createCredits>>;
-  let activity: MerchantActivityService;
+  let activity: ActivityService;
   let server: Server;
   let origin: string;
   let status: number;
@@ -32,7 +32,7 @@ describe('Actividad de una tienda', () => {
     );
     origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     t = await createCredits();
-    activity = t.app.get(MerchantActivityService);
+    activity = t.app.get(ActivityService);
     await addAccounts(t.app, { rosa: '40000003', luis: '40000002' });
   });
 
@@ -42,7 +42,7 @@ describe('Actividad de una tienda', () => {
   });
 
   const openStore = async (ownerId = 'rosa') => {
-    const accounts = t.app.get(MerchantAccountsService);
+    const accounts = t.app.get(StoresService);
     const { merchant, key } = await accounts.register(ownerId, {
       name: 'Café Rosa',
       returnOrigins: [origin],
@@ -51,7 +51,7 @@ describe('Actividad de una tienda', () => {
         ownerId === 'rosa' ? company : { ...company, ruc: '20131312955' },
     });
     await accounts.activate(merchant.id);
-    const service = t.app.get(MerchantsService);
+    const service = t.app.get(SalesService);
     const store = await service.authenticate(key);
     if (!store) throw new Error('La tienda no existe.');
     const order = (merchantOrderId: string) =>

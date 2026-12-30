@@ -9,10 +9,7 @@ import {
   UNIT_OF_WORK,
   type UnitOfWork,
 } from '../../../../infrastructure/contracts/unit-of-work.interface.js';
-import {
-  type OrderSummary,
-  MerchantsService,
-} from '../../../merchants/index.js';
+import { type OrderSummary, SalesService } from '../../../merchants/index.js';
 import { RiskService } from '../../../risk/index.js';
 import {
   CREDIT_REPOSITORY,
@@ -33,7 +30,7 @@ import type {
 export class RequestCredit {
   constructor(
     @Inject(CREDIT_REPOSITORY) private readonly credits: CreditRepository,
-    private readonly merchants: MerchantsService,
+    private readonly merchants: SalesService,
     private readonly risk: RiskService,
     @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
     @Inject(CLOCK) private readonly clock: Clock,

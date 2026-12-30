@@ -4,7 +4,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { allowUserHeaders } from '../../../../../test/header.authenticator.js';
 import { AppModule } from '../../../../app.module.js';
-import { MerchantsService } from '../../merchants.service.js';
+import { SalesService } from '../../services/sales/sales.service.js';
 
 const order = {
   merchantOrderId: 'A-1',
@@ -91,7 +91,7 @@ describe('Rutas de merchants', () => {
 
   it('cada tienda ve solo sus liquidaciones', async () => {
     const { body } = await register(order).expect(200);
-    await app.get(MerchantsService).settleMerchant(body.orderId);
+    await app.get(SalesService).settleMerchant(body.orderId);
 
     const own = await get('/settlements', 'demo-store', 'merchant').expect(200);
     expect(own.body).toHaveLength(1);

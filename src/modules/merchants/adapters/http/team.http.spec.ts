@@ -10,7 +10,7 @@ import {
 import { allowUserHeaders } from '../../../../../test/header.authenticator.js';
 import { AppModule } from '../../../../app.module.js';
 import { CLOCK } from '../../../../infrastructure/contracts/clock.interface.js';
-import { MerchantsService } from '../../merchants.service.js';
+import { SalesService } from '../../services/sales/sales.service.js';
 
 const own = '/business/merchants';
 const settings = {
@@ -177,7 +177,7 @@ describe('Rutas de colaboradores', () => {
 
   it('quien maneja la tienda no compra en ella', async () => {
     await join();
-    const merchants = app.get(MerchantsService);
+    const merchants = app.get(SalesService);
     const { id } = (await merchants.authenticate(key))?.toData() ?? {};
     await call('post', `/admin/merchants/${id}/activate`, [
       'jefa',

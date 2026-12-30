@@ -1,6 +1,6 @@
 import { createCredits, pen, STORE } from '../../../test/credits.fixture.js';
 import { AccountingService } from '../accounting/index.js';
-import { MerchantsService } from '../merchants/index.js';
+import { SalesService } from '../merchants/index.js';
 import { StartCharge } from '../payments/index.js';
 import { PurchaseRejectedError, RiskService } from '../risk/index.js';
 import {
@@ -465,7 +465,7 @@ describe('Recorrido de una compra en cuotas', () => {
     const { orderId, creditId } = await t.requestCredit();
     await t.payInstallment(creditId, 1);
     const before = await t.balances();
-    vi.spyOn(t.app.get(MerchantsService), 'returnOrder').mockRejectedValueOnce(
+    vi.spyOn(t.app.get(SalesService), 'returnOrder').mockRejectedValueOnce(
       new Error('fallo'),
     );
 

@@ -11,7 +11,7 @@ import {
   type JournalLine,
   AccountingService,
 } from '../../../accounting/index.js';
-import { MerchantsService } from '../../../merchants/index.js';
+import { SalesService } from '../../../merchants/index.js';
 import { GetPaymentHistory, RequestRefund } from '../../../payments/index.js';
 import { RiskService } from '../../../risk/index.js';
 import {
@@ -30,7 +30,7 @@ import type { PurchaseReturn } from '../../domain/credit/credit.model.js';
 export class RequestReturn {
   constructor(
     @Inject(CREDIT_REPOSITORY) private readonly credits: CreditRepository,
-    private readonly merchants: MerchantsService,
+    private readonly merchants: SalesService,
     private readonly risk: RiskService,
     private readonly accounting: AccountingService,
     private readonly history: GetPaymentHistory,

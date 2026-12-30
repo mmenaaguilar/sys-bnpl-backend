@@ -1,48 +1,37 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { businessRules } from '../../config/business-rules.js';
+import { businessRules } from '../../../../config/business-rules.js';
 import {
   CLOCK,
   type Clock,
-} from '../../infrastructure/contracts/clock.interface.js';
+} from '../../../../infrastructure/contracts/clock.interface.js';
 import {
   UNIT_OF_WORK,
   type UnitOfWork,
-} from '../../infrastructure/contracts/unit-of-work.interface.js';
-import { AuthService } from '../auth/index.js';
+} from '../../../../infrastructure/contracts/unit-of-work.interface.js';
+import { AuthService } from '../../../auth/index.js';
 import {
   TEAM_REPOSITORY,
   type TeamRepository,
-} from './contracts/team-repository.interface.js';
-import { MerchantNotFoundError } from './domain/merchant/merchant.errors.js';
-import { Invitation } from './domain/team/invitation.js';
+} from '../../contracts/team-repository.interface.js';
+import { MerchantNotFoundError } from '../../domain/merchant/merchant.errors.js';
+import { Invitation } from '../../domain/team/invitation.js';
 import {
   AlreadyInTeamError,
   InvitationNotFoundError,
   TeamFullError,
-} from './domain/team/team.errors.js';
-import type { InvitationData } from './domain/team/team.model.js';
-import { MerchantAccountsService } from './merchant-accounts.service.js';
+} from '../../domain/team/team.errors.js';
+import type { InvitationData } from '../../domain/team/team.model.js';
+import { StoresService } from '../stores/stores.service.js';
+import type { Team, TeamMember } from './team.model.js';
 
 const { maxCollaborators, invitationDays } = businessRules.merchant;
 
-export interface TeamMember {
-  readonly accountId: string;
-  readonly email: string;
-  readonly name?: string;
-  readonly addedAt: Date;
-}
-
-export interface Team {
-  readonly collaborators: readonly TeamMember[];
-  readonly invitations: readonly InvitationData[];
-}
-
 /** Personas que ayudan al dueño a manejar su tienda. */
 @Injectable()
-export class MerchantTeamService {
+export class TeamService {
   constructor(
-    private readonly accounts: MerchantAccountsService,
+    private readonly accounts: StoresService,
     private readonly auth: AuthService,
     @Inject(TEAM_REPOSITORY) private readonly team: TeamRepository,
     @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,

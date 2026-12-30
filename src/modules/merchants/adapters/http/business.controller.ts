@@ -15,8 +15,8 @@ import type {
   Company,
   MerchantSettings,
 } from '../../domain/merchant/merchant.model.js';
-import { MerchantActivityService } from '../../merchant-activity.service.js';
-import { MerchantAccountsService } from '../../merchant-accounts.service.js';
+import { ActivityService } from '../../services/activity/activity.service.js';
+import { StoresService } from '../../services/stores/stores.service.js';
 
 const MAX_TEXT_LENGTH = 500;
 const MAX_ORIGINS = 20;
@@ -26,8 +26,8 @@ const MAX_ORIGINS = 20;
 @Controller('business/merchants')
 export class BusinessController {
   constructor(
-    private readonly accounts: MerchantAccountsService,
-    private readonly activity: MerchantActivityService,
+    private readonly accounts: StoresService,
+    private readonly activity: ActivityService,
   ) {}
 
   @AllowRoles('collaborator')

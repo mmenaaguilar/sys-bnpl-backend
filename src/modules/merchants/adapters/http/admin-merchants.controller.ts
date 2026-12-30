@@ -1,12 +1,12 @@
 import { Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
 import { AllowRoles } from '../../../../infrastructure/auth/access.decorators.js';
-import { MerchantAccountsService } from '../../merchant-accounts.service.js';
+import { StoresService } from '../../services/stores/stores.service.js';
 
 /** Aprobación y suspensión de tiendas. Nunca muestra sus claves. */
 @AllowRoles('admin')
 @Controller('admin/merchants')
 export class AdminMerchantsController {
-  constructor(private readonly accounts: MerchantAccountsService) {}
+  constructor(private readonly accounts: StoresService) {}
 
   @Get()
   findAll() {

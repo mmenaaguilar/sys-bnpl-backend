@@ -1,73 +1,76 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { businessRules } from '../../config/business-rules.js';
-import { environment } from '../../config/environment.js';
+import { businessRules } from '../../../../config/business-rules.js';
+import { environment } from '../../../../config/environment.js';
 import {
   CLOCK,
   type Clock,
-} from '../../infrastructure/contracts/clock.interface.js';
+} from '../../../../infrastructure/contracts/clock.interface.js';
 import {
   EVENT_BUS,
   type EventBus,
-} from '../../infrastructure/contracts/event-bus.interface.js';
+} from '../../../../infrastructure/contracts/event-bus.interface.js';
 import {
   NOTIFIER,
   type Notifier,
-} from '../../infrastructure/contracts/notifier.interface.js';
+} from '../../../../infrastructure/contracts/notifier.interface.js';
 import {
   UNIT_OF_WORK,
   type UnitOfWork,
-} from '../../infrastructure/contracts/unit-of-work.interface.js';
-import { processInBatches } from '../../kernel/batches.js';
-import { AccountingService, type JournalLine } from '../accounting/index.js';
+} from '../../../../infrastructure/contracts/unit-of-work.interface.js';
+import { processInBatches } from '../../../../kernel/batches.js';
+import {
+  AccountingService,
+  type JournalLine,
+} from '../../../accounting/index.js';
 import {
   MERCHANT_REPOSITORY,
   type MerchantRepository,
-} from './contracts/merchant-repository.interface.js';
+} from '../../contracts/merchant-repository.interface.js';
 import {
   MERCHANT_WEBHOOK,
   type MerchantWebhook,
-} from './contracts/merchant-webhook.interface.js';
+} from '../../contracts/merchant-webhook.interface.js';
 import {
   NOTICE_REPOSITORY,
   type NoticeRepository,
-} from './contracts/notice-repository.interface.js';
+} from '../../contracts/notice-repository.interface.js';
 import {
   ORDER_REPOSITORY,
   type OrderRepository,
-} from './contracts/order-repository.interface.js';
+} from '../../contracts/order-repository.interface.js';
 import {
   TEAM_REPOSITORY,
   type TeamRepository,
-} from './contracts/team-repository.interface.js';
+} from '../../contracts/team-repository.interface.js';
 import {
   MerchantNotFoundError,
   OwnMerchantPurchaseError,
-} from './domain/merchant/merchant.errors.js';
-import type { Merchant } from './domain/merchant/merchant.js';
+} from '../../domain/merchant/merchant.errors.js';
+import type { Merchant } from '../../domain/merchant/merchant.js';
 import {
   NOTICE_READY,
   type NoticeReady,
-} from './domain/notice/notice.events.js';
-import type { NoticeType } from './domain/notice/notice.model.js';
-import { Notice } from './domain/notice/notice.js';
+} from '../../domain/notice/notice.events.js';
+import type { NoticeType } from '../../domain/notice/notice.model.js';
+import { Notice } from '../../domain/notice/notice.js';
 import {
   OrderAlreadyRegisteredError,
   OrderNotFoundError,
-} from './domain/order/order.errors.js';
+} from '../../domain/order/order.errors.js';
 import type {
   NewOrder,
   OrderSummary,
   Settlement,
-} from './domain/order/order.model.js';
-import { Order } from './domain/order/order.js';
-import { describeKey } from './merchant-accounts.service.js';
+} from '../../domain/order/order.model.js';
+import { Order } from '../../domain/order/order.js';
+import { describeKey } from '../stores/stores.service.js';
 
 const { commissionPercent, maxNoticeFailures } = businessRules.merchant;
 
 /** Tiendas afiliadas: sus pedidos, lo que se les paga y los avisos. */
 @Injectable()
-export class MerchantsService {
+export class SalesService {
   constructor(
     @Inject(MERCHANT_REPOSITORY)
     private readonly merchants: MerchantRepository,

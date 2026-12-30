@@ -14,7 +14,7 @@ import { OverdueJobs } from '../src/modules/credits/adapters/jobs/overdue.jobs.j
 import { GetMyCredits } from '../src/modules/credits/use-cases/get-my-credits/get-my-credits.js';
 import { RequestCredit } from '../src/modules/credits/use-cases/request-credit/request-credit.js';
 import { StartInstallmentPayment } from '../src/modules/credits/use-cases/start-installment-payment/start-installment-payment.js';
-import { MerchantsService } from '../src/modules/merchants/index.js';
+import { SalesService } from '../src/modules/merchants/index.js';
 import { PaymentsJobs } from '../src/modules/payments/adapters/jobs/payments.jobs.js';
 import { SimulatedGateway } from '../src/modules/payments/adapters/simulated/simulated.gateway.js';
 import { ProcessWebhook } from '../src/modules/payments/use-cases/process-webhook/process-webhook.js';
@@ -47,7 +47,7 @@ export async function createCredits() {
   await app.init();
 
   const gateway = app.get(SimulatedGateway);
-  const merchants = app.get(MerchantsService);
+  const merchants = app.get(SalesService);
   let orders = 0;
 
   const registerOrder = async (cents = 300_00) => {

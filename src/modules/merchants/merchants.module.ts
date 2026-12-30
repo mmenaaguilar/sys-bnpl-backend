@@ -9,13 +9,13 @@ import { AccountingModule } from '../accounting/index.js';
 import { AdminMerchantsController } from './adapters/http/admin-merchants.controller.js';
 import { BusinessController } from './adapters/http/business.controller.js';
 import { MerchantPostgresRepository } from './adapters/postgres/merchant-postgres.repository.js';
-import { MerchantActivityService } from './merchant-activity.service.js';
+import { ActivityService } from './services/activity/activity.service.js';
 import { TeamController } from './adapters/http/team.controller.js';
 import { TeamMemoryRepository } from './adapters/memory/team-memory.repository.js';
 import { TeamPostgresRepository } from './adapters/postgres/team-postgres.repository.js';
 import { TEAM_REPOSITORY } from './contracts/team-repository.interface.js';
-import { MerchantTeamService } from './merchant-team.service.js';
-import { MerchantAccountsService } from './merchant-accounts.service.js';
+import { TeamService } from './services/team/team.service.js';
+import { StoresService } from './services/stores/stores.service.js';
 import { MerchantKeyAuthenticator } from './adapters/http/merchant-key.authenticator.js';
 import { MerchantsListener } from './adapters/events/merchants.listener.js';
 import { MerchantsController } from './adapters/http/merchants.controller.js';
@@ -31,7 +31,7 @@ import { MERCHANT_REPOSITORY } from './contracts/merchant-repository.interface.j
 import { MERCHANT_WEBHOOK } from './contracts/merchant-webhook.interface.js';
 import { NOTICE_REPOSITORY } from './contracts/notice-repository.interface.js';
 import { ORDER_REPOSITORY } from './contracts/order-repository.interface.js';
-import { MerchantsService } from './merchants.service.js';
+import { SalesService } from './services/sales/sales.service.js';
 
 @Module({
   imports: [AccountingModule, AuthModule],
@@ -42,10 +42,10 @@ import { MerchantsService } from './merchants.service.js';
     AdminMerchantsController,
   ],
   providers: [
-    MerchantsService,
-    MerchantAccountsService,
-    MerchantActivityService,
-    MerchantTeamService,
+    SalesService,
+    StoresService,
+    ActivityService,
+    TeamService,
     MerchantsJobs,
     MerchantKeyAuthenticator,
     MerchantsListener,
@@ -81,6 +81,6 @@ import { MerchantsService } from './merchants.service.js';
         new MerchantWebhookSender({ allowsLocal: environment.isLocal }),
     },
   ],
-  exports: [MerchantsService],
+  exports: [SalesService],
 })
 export class MerchantsModule {}

@@ -1,26 +1,26 @@
-import { MemoryEventBus } from '../../infrastructure/adapters/memory.event-bus.js';
-import { MemoryUnitOfWork } from '../../infrastructure/adapters/memory.unit-of-work.js';
-import { Money } from '../../kernel/money/money.js';
-import type { AccountingService } from '../accounting/index.js';
-import { MerchantMemoryRepository } from './adapters/memory/merchant-memory.repository.js';
-import { NoticeMemoryRepository } from './adapters/memory/notice-memory.repository.js';
-import { OrderMemoryRepository } from './adapters/memory/order-memory.repository.js';
-import type { MerchantWebhook } from './contracts/merchant-webhook.interface.js';
+import { MemoryEventBus } from '../../../../infrastructure/adapters/memory.event-bus.js';
+import { MemoryUnitOfWork } from '../../../../infrastructure/adapters/memory.unit-of-work.js';
+import { Money } from '../../../../kernel/money/money.js';
+import type { AccountingService } from '../../../accounting/index.js';
+import { MerchantMemoryRepository } from '../../adapters/memory/merchant-memory.repository.js';
+import { NoticeMemoryRepository } from '../../adapters/memory/notice-memory.repository.js';
+import { OrderMemoryRepository } from '../../adapters/memory/order-memory.repository.js';
+import type { MerchantWebhook } from '../../contracts/merchant-webhook.interface.js';
 import {
   MerchantNotActiveError,
   OwnMerchantPurchaseError,
-} from './domain/merchant/merchant.errors.js';
-import { Merchant } from './domain/merchant/merchant.js';
+} from '../../domain/merchant/merchant.errors.js';
+import { Merchant } from '../../domain/merchant/merchant.js';
 import {
   InvalidOrderError,
   InvalidOrderStateError,
   OrderAlreadyRegisteredError,
   OrderNotFoundError,
-} from './domain/order/order.errors.js';
-import type { NewOrder } from './domain/order/order.model.js';
-import { TeamMemoryRepository } from './adapters/memory/team-memory.repository.js';
-import { describeKey } from './merchant-accounts.service.js';
-import { MerchantsService } from './merchants.service.js';
+} from '../../domain/order/order.errors.js';
+import type { NewOrder } from '../../domain/order/order.model.js';
+import { TeamMemoryRepository } from '../../adapters/memory/team-memory.repository.js';
+import { describeKey } from '../stores/stores.service.js';
+import { SalesService } from './sales.service.js';
 
 const pen = (cents: number) => Money.of(cents, 'PEN');
 
@@ -48,11 +48,11 @@ const input: NewOrder = {
   cancelUrl: 'https://tienda.pe/cancel',
 };
 
-describe('MerchantsService', () => {
+describe('SalesService', () => {
   let now: Date;
   let unitOfWork: MemoryUnitOfWork;
   let merchantRepository: MerchantMemoryRepository;
-  let merchants: MerchantsService;
+  let merchants: SalesService;
   const record = vi.fn<AccountingService['record']>();
   const reverse = vi.fn<AccountingService['reverse']>();
   const send = vi.fn<MerchantWebhook['send']>();
@@ -69,7 +69,7 @@ describe('MerchantsService', () => {
       store.toData(),
       otherStore.toData(),
     ]);
-    merchants = new MerchantsService(
+    merchants = new SalesService(
       merchantRepository,
       new OrderMemoryRepository(unitOfWork),
       new NoticeMemoryRepository(unitOfWork),

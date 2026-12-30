@@ -9,7 +9,7 @@ import {
   type UnitOfWork,
 } from '../../../../infrastructure/contracts/unit-of-work.interface.js';
 import { processInBatches } from '../../../../kernel/batches.js';
-import { MerchantsService } from '../../../merchants/index.js';
+import { SalesService } from '../../../merchants/index.js';
 import { GetPaymentHistory } from '../../../payments/index.js';
 import { RiskService } from '../../../risk/index.js';
 import {
@@ -27,7 +27,7 @@ export class CancelUnstartedCredits {
 
   constructor(
     @Inject(CREDIT_REPOSITORY) private readonly credits: CreditRepository,
-    private readonly merchants: MerchantsService,
+    private readonly merchants: SalesService,
     private readonly risk: RiskService,
     private readonly history: GetPaymentHistory,
     @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,

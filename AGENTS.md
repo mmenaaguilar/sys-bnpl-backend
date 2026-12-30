@@ -12,7 +12,7 @@ Monolito modular. Cada módulo de `src/modules` se usa solo por su `index.ts` o 
 - `contracts`: interfaces (`.interface.ts`), cada una con su `Symbol` para inyectarla.
 - `use-cases`: una carpeta por acción. Un caso de uso no llama a otro de su módulo.
 - `adapters`: detalles como HTTP, memoria, pasarelas y tareas.
-- `<module>.service.ts`: en los módulos sin `use-cases`, ofrece las operaciones y respeta los mismos límites.
+- `<module>.service.ts`: en los módulos sin `use-cases`, ofrece las operaciones y respeta los mismos límites. Si el módulo hace varios trabajos, van en `services`, una carpeta por trabajo, como `merchants/services/sales`. Un servicio tiene `.model.ts` solo si entrega datos que no están en `domain`.
 
 Fuera de los módulos, y sin depender de ninguno:
 - `src/kernel`: piezas puras para escribir las reglas (`Money`, `DomainError`, `DomainEvent`). No usa paquetes ni otras carpetas.

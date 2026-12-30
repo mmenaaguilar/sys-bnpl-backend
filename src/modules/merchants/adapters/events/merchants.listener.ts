@@ -8,7 +8,7 @@ import {
   NOTICE_READY,
   type NoticeReady,
 } from '../../domain/notice/notice.events.js';
-import { MerchantAccountsService } from '../../merchant-accounts.service.js';
+import { StoresService } from '../../services/stores/stores.service.js';
 import { MerchantsJobs } from '../jobs/merchants.jobs.js';
 
 /**
@@ -20,7 +20,7 @@ export class MerchantsListener implements OnModuleInit {
   constructor(
     @Inject(EVENT_BUS) private readonly events: EventBus,
     private readonly jobs: MerchantsJobs,
-    private readonly accounts: MerchantAccountsService,
+    private readonly accounts: StoresService,
   ) {}
 
   onModuleInit(): void {

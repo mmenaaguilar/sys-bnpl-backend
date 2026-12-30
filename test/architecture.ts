@@ -9,7 +9,7 @@ export interface SourceFile {
 }
 
 const LAYERS = ['domain', 'use-cases', 'contracts', 'adapters'] as const;
-/** `service` es un `*.service.ts` en la raíz de un módulo. */
+/** `service` es la carpeta `services` o un `*.service.ts` en la raíz del módulo. */
 type Layer = (typeof LAYERS)[number] | 'service' | 'root';
 
 /** Paquetes externos permitidos; una capa que no figura puede usar todos. */
@@ -38,7 +38,9 @@ function locate(path: string) {
   if (area !== 'modules' || !module) return undefined;
   const layer: Layer =
     LAYERS.find((name) => name === folder) ??
-    (folder?.endsWith('.service.ts') ? 'service' : 'root');
+    (folder === 'services' || folder?.endsWith('.service.ts')
+      ? 'service'
+      : 'root');
   return {
     module,
     layer,
@@ -112,9 +114,20 @@ function checkPackage(from: string, name: string): string | undefined {
     : undefined;
 }
 
+/** Un servicio en otra carpeta escaparía de los límites de su capa. */
+function checkPlace(path: string): string[] {
+  const place = locate(path);
+  const isMisplaced =
+    place && place.layer !== 'service' && path.endsWith('.service.ts');
+  return isMisplaced
+    ? [`${path}: un servicio va en services o en la raíz del módulo`]
+    : [];
+}
+
 export function findViolations(files: readonly SourceFile[]): string[] {
-  return files.flatMap(({ path, imports }) =>
-    imports.flatMap((specifier) => {
+  return files.flatMap(({ path, imports }) => [
+    ...checkPlace(path),
+    ...imports.flatMap((specifier) => {
       const isRelative = specifier.startsWith('.');
       const target = isRelative
         ? posix.join(posix.dirname(path), specifier).replace(/\.js$/, '.ts')
@@ -124,7 +137,7 @@ export function findViolations(files: readonly SourceFile[]): string[] {
         : checkPackage(path, target);
       return problem ? [`${path} → ${target}: ${problem}`] : [];
     }),
-  );
+  ]);
 }
 
 export function readSourceFiles(root: string): SourceFile[] {

@@ -18,13 +18,13 @@ import type { AuthenticatedUser } from '../../../../infrastructure/auth/authenti
 import { CurrentUser } from '../../../../infrastructure/auth/current-user.decorator.js';
 import { Money } from '../../../../kernel/money/money.js';
 import type { NewOrder } from '../../domain/order/order.model.js';
-import { MerchantsService } from '../../merchants.service.js';
+import { SalesService } from '../../services/sales/sales.service.js';
 
 const MAX_TEXT_LENGTH = 500;
 
 @Controller()
 export class MerchantsController {
-  constructor(private readonly merchants: MerchantsService) {}
+  constructor(private readonly merchants: SalesService) {}
 
   /** Lo llama el servidor de la tienda, que se identifica con su clave. */
   @Public()

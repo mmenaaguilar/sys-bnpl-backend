@@ -1,39 +1,39 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { businessRules } from '../../config/business-rules.js';
-import { environment } from '../../config/environment.js';
+import { businessRules } from '../../../../config/business-rules.js';
+import { environment } from '../../../../config/environment.js';
 import {
   CLOCK,
   type Clock,
-} from '../../infrastructure/contracts/clock.interface.js';
+} from '../../../../infrastructure/contracts/clock.interface.js';
 import {
   UNIT_OF_WORK,
   type UnitOfWork,
-} from '../../infrastructure/contracts/unit-of-work.interface.js';
-import { AuthService } from '../auth/index.js';
+} from '../../../../infrastructure/contracts/unit-of-work.interface.js';
+import { AuthService } from '../../../auth/index.js';
 import {
   MERCHANT_REPOSITORY,
   type MerchantRepository,
-} from './contracts/merchant-repository.interface.js';
+} from '../../contracts/merchant-repository.interface.js';
 import {
   TEAM_REPOSITORY,
   type TeamRepository,
-} from './contracts/team-repository.interface.js';
-import { dniOf } from './domain/merchant/company.js';
+} from '../../contracts/team-repository.interface.js';
+import { dniOf } from '../../domain/merchant/company.js';
 import {
   MerchantNotFoundError,
   RucAlreadyUsedError,
   RucOwnerError,
   TooManyMerchantsError,
-} from './domain/merchant/merchant.errors.js';
+} from '../../domain/merchant/merchant.errors.js';
 import type {
   Company,
   ManagedMerchant,
   MerchantKey,
   MerchantSettings,
   MerchantSummary,
-} from './domain/merchant/merchant.model.js';
-import { Merchant } from './domain/merchant/merchant.js';
+} from '../../domain/merchant/merchant.model.js';
+import { Merchant } from '../../domain/merchant/merchant.js';
 
 const { maxPerOwner } = businessRules.merchant;
 
@@ -57,7 +57,7 @@ const createSecret = (prefix: string) =>
  * comporta como si no existiera.
  */
 @Injectable()
-export class MerchantAccountsService {
+export class StoresService {
   constructor(
     @Inject(MERCHANT_REPOSITORY)
     private readonly merchants: MerchantRepository,

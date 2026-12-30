@@ -11,12 +11,12 @@ import {
 import { AllowRoles } from '../../../../infrastructure/auth/access.decorators.js';
 import type { AuthenticatedUser } from '../../../../infrastructure/auth/authenticated-user.js';
 import { CurrentUser } from '../../../../infrastructure/auth/current-user.decorator.js';
-import { MerchantTeamService } from '../../merchant-team.service.js';
+import { TeamService } from '../../services/team/team.service.js';
 
 /** Colaboradores de una tienda e invitaciones. */
 @Controller('business')
 export class TeamController {
-  constructor(private readonly team: MerchantTeamService) {}
+  constructor(private readonly team: TeamService) {}
 
   @AllowRoles('owner')
   @Get('merchants/:id/team')

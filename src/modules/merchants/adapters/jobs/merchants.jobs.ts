@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { RecurringJob } from '../../../../infrastructure/jobs/recurring-job.js';
-import { MerchantsService } from '../../merchants.service.js';
+import { SalesService } from '../../services/sales/sales.service.js';
 
 /** Envía los avisos a las tiendas: al momento y, como respaldo, cada minuto. */
 @Injectable()
 export class MerchantsJobs extends RecurringJob {
   private isRequested = false;
 
-  constructor(private readonly merchants: MerchantsService) {
+  constructor(private readonly merchants: SalesService) {
     super();
   }
 

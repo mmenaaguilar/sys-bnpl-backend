@@ -1,41 +1,38 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { businessRules } from '../../config/business-rules.js';
+import { businessRules } from '../../../../config/business-rules.js';
 import {
   CLOCK,
   type Clock,
-} from '../../infrastructure/contracts/clock.interface.js';
+} from '../../../../infrastructure/contracts/clock.interface.js';
 import {
   EVENT_BUS,
   type EventBus,
-} from '../../infrastructure/contracts/event-bus.interface.js';
+} from '../../../../infrastructure/contracts/event-bus.interface.js';
 import {
   UNIT_OF_WORK,
   type UnitOfWork,
-} from '../../infrastructure/contracts/unit-of-work.interface.js';
+} from '../../../../infrastructure/contracts/unit-of-work.interface.js';
 import {
   MERCHANT_WEBHOOK,
   type MerchantWebhook,
   type TestDelivery,
-} from './contracts/merchant-webhook.interface.js';
+} from '../../contracts/merchant-webhook.interface.js';
 import {
   NOTICE_REPOSITORY,
   type NoticeRepository,
-} from './contracts/notice-repository.interface.js';
+} from '../../contracts/notice-repository.interface.js';
 import {
   ORDER_REPOSITORY,
   type OrderRepository,
-} from './contracts/order-repository.interface.js';
-import { NoticeNotFoundError } from './domain/notice/notice.errors.js';
+} from '../../contracts/order-repository.interface.js';
+import { NoticeNotFoundError } from '../../domain/notice/notice.errors.js';
 import {
   NOTICE_READY,
   type NoticeReady,
-} from './domain/notice/notice.events.js';
-import type { Notice } from './domain/notice/notice.js';
-import { MerchantAccountsService } from './merchant-accounts.service.js';
-import type {
-  MerchantActivity,
-  NoticeSummary,
-} from './merchant-activity.model.js';
+} from '../../domain/notice/notice.events.js';
+import type { Notice } from '../../domain/notice/notice.js';
+import { StoresService } from '../stores/stores.service.js';
+import type { MerchantActivity, NoticeSummary } from './activity.model.js';
 
 const { commissionPercent, maxNoticeFailures } = businessRules.merchant;
 const RECENT_ORDERS = 100;
@@ -45,9 +42,9 @@ const RECENT_ORDERS = 100;
  * se comporta como si no existiera.
  */
 @Injectable()
-export class MerchantActivityService {
+export class ActivityService {
   constructor(
-    private readonly accounts: MerchantAccountsService,
+    private readonly accounts: StoresService,
     @Inject(ORDER_REPOSITORY) private readonly orders: OrderRepository,
     @Inject(NOTICE_REPOSITORY) private readonly notices: NoticeRepository,
     @Inject(MERCHANT_WEBHOOK) private readonly webhook: MerchantWebhook,

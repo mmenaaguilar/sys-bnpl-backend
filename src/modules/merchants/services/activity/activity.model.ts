@@ -1,9 +1,9 @@
-import type { Money } from '../../kernel/money/money.js';
-import type { NoticeType } from './domain/notice/notice.model.js';
+import type { Money } from '../../../../kernel/money/money.js';
+import type { NoticeType } from '../../domain/notice/notice.model.js';
 import type {
   OrderStatus,
   SettlementTotals,
-} from './domain/order/order.model.js';
+} from '../../domain/order/order.model.js';
 
 export interface NoticeSummary {
   readonly id: string;

@@ -53,7 +53,12 @@ describe('Arquitectura', () => {
     [
       'adaptador usa el servicio de su módulo',
       'modules/merchants/adapters/http/merchants.controller.ts',
-      '../../merchants.service.js',
+      '../../services/sales/sales.service.js',
+    ],
+    [
+      'un servicio usa otro de su módulo',
+      'modules/merchants/services/team/team.service.ts',
+      '../stores/stores.service.js',
     ],
     [
       'caso de uso usa un contrato común',
@@ -76,6 +81,21 @@ describe('Arquitectura', () => {
 
   it.each([
     ['domain usa NestJS', payment, '@nestjs/common'],
+    [
+      'un servicio en su carpeta usa un adaptador',
+      'modules/merchants/services/sales/sales.service.ts',
+      '../../adapters/webhook/merchant-webhook.sender.js',
+    ],
+    [
+      'un servicio en su carpeta usa HTTP',
+      'modules/merchants/services/sales/sales.service.ts',
+      '../../../../infrastructure/http/domain-error.filter.js',
+    ],
+    [
+      'un servicio fuera de services',
+      'modules/merchants/sales/sales.service.ts',
+      '../domain/order/order.js',
+    ],
     [
       'domain usa infrastructure',
       payment,

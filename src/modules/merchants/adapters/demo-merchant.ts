@@ -1,5 +1,5 @@
 import type { MerchantData } from '../domain/merchant/merchant.model.js';
-import { describeKey } from '../merchant-accounts.service.js';
+import { describeKey } from '../services/stores/stores.service.js';
 
 /** Tienda de prueba. Solo existe si sus dos claves están en el entorno. */
 export function readDemoMerchant(): MerchantData[] {

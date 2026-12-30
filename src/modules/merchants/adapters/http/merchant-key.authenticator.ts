@@ -6,13 +6,13 @@ import {
   AUTHENTICATORS,
   type Authenticators,
 } from '../../../../infrastructure/contracts/authenticator.interface.js';
-import { MerchantsService } from '../../merchants.service.js';
+import { SalesService } from '../../services/sales/sales.service.js';
 
 /** Identifica al servidor de una tienda por su clave secreta. */
 @Injectable()
 export class MerchantKeyAuthenticator implements Authenticator, OnModuleInit {
   constructor(
-    private readonly merchants: MerchantsService,
+    private readonly merchants: SalesService,
     @Inject(AUTHENTICATORS) private readonly authenticators: Authenticators,
   ) {}
 
