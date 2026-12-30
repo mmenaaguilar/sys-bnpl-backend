@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { persisted } from '../../infrastructure/adapters/persistence.js';
 import { environment } from '../../config/environment.js';
 import {
   CLOCK,
@@ -11,6 +12,9 @@ import { ExchangeRatesMemory } from './adapters/memory/exchange-rates-memory.js'
 import { PaymentMemoryRepository } from './adapters/memory/payment-memory.repository.js';
 import { RefundMemoryRepository } from './adapters/memory/refund-memory.repository.js';
 import { WebhookMemoryRepository } from './adapters/memory/webhook-memory.repository.js';
+import { PaymentPostgresRepository } from './adapters/postgres/payment-postgres.repository.js';
+import { RefundPostgresRepository } from './adapters/postgres/refund-postgres.repository.js';
+import { WebhookPostgresRepository } from './adapters/postgres/webhook-postgres.repository.js';
 import { MercadoPagoGateway } from './adapters/mercado-pago/mercado-pago.gateway.js';
 import { PaymentGatewaysRegistry } from './adapters/payment-gateways.registry.js';
 import { PaypalGateway } from './adapters/paypal/paypal.gateway.js';
@@ -74,9 +78,21 @@ import { VerifyPendingAttempts } from './use-cases/verify-pending-attempts/verif
       },
       inject: [SimulatedGateway, CLOCK],
     },
-    { provide: PAYMENT_REPOSITORY, useClass: PaymentMemoryRepository },
-    { provide: REFUND_REPOSITORY, useClass: RefundMemoryRepository },
-    { provide: WEBHOOK_REPOSITORY, useClass: WebhookMemoryRepository },
+    persisted(
+      PAYMENT_REPOSITORY,
+      PaymentMemoryRepository,
+      PaymentPostgresRepository,
+    ),
+    persisted(
+      REFUND_REPOSITORY,
+      RefundMemoryRepository,
+      RefundPostgresRepository,
+    ),
+    persisted(
+      WEBHOOK_REPOSITORY,
+      WebhookMemoryRepository,
+      WebhookPostgresRepository,
+    ),
     { provide: EXCHANGE_RATES, useClass: ExchangeRatesMemory },
   ],
   exports: [StartCharge, RequestRefund, GetPaymentHistory],

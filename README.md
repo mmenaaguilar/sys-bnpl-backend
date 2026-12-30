@@ -28,7 +28,17 @@ docker compose run --build --rm backend npm test
 
 La imagen de desarrollo incluye `procps` porque NestJS usa `ps` para cerrar el proceso anterior al recargar.
 
-La imagen de producción se construye con `docker build --target production .`, pero no arranca hasta que exista el módulo `auth`.
+La imagen de producción se construye con `docker build --target production .`. Necesita `DATABASE_URL`, y antes de arrancar se aplican las migraciones con `node dist/migrate.js`.
+
+## Base de datos
+
+Sin `DATABASE_URL` los datos se guardan en memoria y se borran al reiniciar; solo se permite en `development` y `test`. Para guardarlos en PostgreSQL, con Docker Desktop abierto:
+
+1. Pon en `.env` una clave sin símbolos en `POSTGRES_PASSWORD` y la misma en `DATABASE_URL=postgresql://sys_bnpl:<clave>@localhost:5434/sys_bnpl`.
+2. Inicia PostgreSQL: `docker compose up --detach --wait postgres`.
+3. Aplica las migraciones: `npm run db:migrate`. Repítelo cuando haya una nueva; sin ella la aplicación no arranca.
+
+La clave se fija la primera vez que se inicia. Las tiendas de prueba y los cobros de la pasarela simulada siguen en memoria. Las carpetas y reglas están en [database/README.md](database/README.md).
 
 ## Dependencias
 
@@ -42,7 +52,10 @@ npm run lint
 npm run format:check
 npm test
 npm run build
+npm run test:db
 ```
+
+`npm run test:db` repite las pruebas sobre PostgreSQL en una base desechable, y necesita Docker Desktop abierto.
 
 ## Acceso
 

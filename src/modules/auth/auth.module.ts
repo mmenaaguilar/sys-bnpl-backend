@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { persisted } from '../../infrastructure/adapters/persistence.js';
 import { environment } from '../../config/environment.js';
 import {
   CLOCK,
@@ -14,6 +15,10 @@ import { AccountMemoryRepository } from './adapters/memory/account-memory.reposi
 import { LoginCodeMemoryRepository } from './adapters/memory/login-code-memory.repository.js';
 import { PasswordAttemptsMemoryRepository } from './adapters/memory/password-attempts-memory.repository.js';
 import { SessionMemoryRepository } from './adapters/memory/session-memory.repository.js';
+import { AccountPostgresRepository } from './adapters/postgres/account-postgres.repository.js';
+import { LoginCodePostgresRepository } from './adapters/postgres/login-code-postgres.repository.js';
+import { PasswordAttemptsPostgresRepository } from './adapters/postgres/password-attempts-postgres.repository.js';
+import { SessionPostgresRepository } from './adapters/postgres/session-postgres.repository.js';
 import { ResendLoginCodeSender } from './adapters/resend/resend-login-code.sender.js';
 import { AuthService } from './auth.service.js';
 import { ACCOUNT_REPOSITORY } from './contracts/account-repository.interface.js';
@@ -29,13 +34,26 @@ import { SESSION_REPOSITORY } from './contracts/session-repository.interface.js'
   providers: [
     AuthService,
     SessionAuthenticator,
-    { provide: ACCOUNT_REPOSITORY, useClass: AccountMemoryRepository },
-    { provide: LOGIN_CODE_REPOSITORY, useClass: LoginCodeMemoryRepository },
-    {
-      provide: PASSWORD_ATTEMPTS_REPOSITORY,
-      useClass: PasswordAttemptsMemoryRepository,
-    },
-    { provide: SESSION_REPOSITORY, useClass: SessionMemoryRepository },
+    persisted(
+      ACCOUNT_REPOSITORY,
+      AccountMemoryRepository,
+      AccountPostgresRepository,
+    ),
+    persisted(
+      LOGIN_CODE_REPOSITORY,
+      LoginCodeMemoryRepository,
+      LoginCodePostgresRepository,
+    ),
+    persisted(
+      PASSWORD_ATTEMPTS_REPOSITORY,
+      PasswordAttemptsMemoryRepository,
+      PasswordAttemptsPostgresRepository,
+    ),
+    persisted(
+      SESSION_REPOSITORY,
+      SessionMemoryRepository,
+      SessionPostgresRepository,
+    ),
     {
       provide: LOGIN_CODE_SENDER,
       useFactory: () => {

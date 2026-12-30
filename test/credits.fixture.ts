@@ -62,12 +62,11 @@ export async function createCredits() {
     });
     return orderId;
   };
+  const requestFor = (customerId: string, orderId: string) =>
+    app.get(RequestCredit).execute({ customerId, orderId, acceptsTerms: true });
   const requestCredit = async (customerId = 'ana', cents?: number) => {
     const orderId = await registerOrder(cents);
-    const creditId = await app
-      .get(RequestCredit)
-      .execute({ customerId, orderId, acceptsTerms: true });
-    return { orderId, creditId };
+    return { orderId, creditId: await requestFor(customerId, orderId) };
   };
   /** Abre el cobro de una cuota y devuelve su código en la pasarela. */
   const openPayment = async (
@@ -81,8 +80,9 @@ export async function createCredits() {
     if (outcome.status !== 'ready') throw new Error(outcome.status);
     return outcome.paymentUrl.split('/').at(-1) ?? '';
   };
-  const sendWebhook = (code: string) =>
-    app.get(ProcessWebhook).execute('simulated', gateway.createWebhook(code));
+  const deliver = (webhook: ReturnType<SimulatedGateway['createWebhook']>) =>
+    app.get(ProcessWebhook).execute('simulated', webhook);
+  const sendWebhook = (code: string) => deliver(gateway.createWebhook(code));
   const payInstallment = async (
     creditId: string,
     number: number,
@@ -100,7 +100,9 @@ export async function createCredits() {
     merchants,
     notifications,
     registerOrder,
+    requestFor,
     requestCredit,
+    deliver,
     openPayment,
     sendWebhook,
     payInstallment,
