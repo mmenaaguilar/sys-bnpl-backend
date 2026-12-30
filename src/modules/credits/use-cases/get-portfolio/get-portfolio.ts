@@ -8,11 +8,7 @@ import {
   CREDIT_REPOSITORY,
   type CreditRepository,
 } from '../../contracts/credit-repository.interface.js';
-import type { Credit } from '../../domain/credit/credit.js';
 import type { Portfolio } from './get-portfolio.model.js';
-
-const total = (credits: readonly Credit[], select: (credit: Credit) => Money) =>
-  Money.sum(credits.map(select), 'PEN');
 
 /** Saldo de una cuenta en soles, en el lado donde aumenta. */
 function net(
@@ -38,7 +34,7 @@ export class GetPortfolio {
   ) {}
 
   async execute(): Promise<Portfolio> {
-    const credits = await this.credits.findActive();
+    const totals = await this.credits.sumActive();
     const balances = await this.accounting.getBalances();
     const commissions = net(balances, 'commission-income', 'credit');
     const lateFees = net(balances, 'late-fee-income', 'credit');
@@ -46,11 +42,7 @@ export class GetPortfolio {
     const income = commissions.add(lateFees);
     const isLoss = losses.isGreaterThan(income);
     return {
-      activeCredits: credits.length,
-      overdueCredits: credits.filter(({ status }) => status === 'overdue')
-        .length,
-      outstanding: total(credits, (credit) => credit.outstandingBalance()),
-      overdue: total(credits, (credit) => credit.overdueBalance()),
+      ...totals,
       commissions,
       lateFees,
       losses,

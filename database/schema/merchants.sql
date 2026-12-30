@@ -1,5 +1,49 @@
 CREATE SCHEMA merchants;
 
+CREATE TABLE merchants.collaborators (
+    merchant_id text NOT NULL,
+    account_id text NOT NULL,
+    added_at timestamp with time zone NOT NULL
+);
+
+CREATE TABLE merchants.invitations (
+    id text NOT NULL,
+    merchant_id text NOT NULL,
+    email text NOT NULL,
+    invited_by text NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone NOT NULL
+);
+
+CREATE TABLE merchants.merchants (
+    sequence bigint NOT NULL,
+    id text NOT NULL,
+    owner_id text,
+    name text NOT NULL,
+    return_origins text[] NOT NULL,
+    webhook_url text NOT NULL,
+    encrypted_webhook_secret text NOT NULL,
+    key_hash text NOT NULL,
+    key_hint text NOT NULL,
+    status text NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    ruc text,
+    legal_name text,
+    address text,
+    phone text,
+    CONSTRAINT merchants_check CHECK ((num_nulls(ruc, legal_name, address, phone) = ANY (ARRAY[0, 4]))),
+    CONSTRAINT merchants_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'active'::text, 'suspended'::text, 'closed'::text])))
+);
+
+ALTER TABLE merchants.merchants ALTER COLUMN sequence ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME merchants.merchants_sequence_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
 CREATE TABLE merchants.notices (
     sequence bigint NOT NULL,
     id text NOT NULL,
@@ -74,6 +118,21 @@ ALTER TABLE merchants.settlements ALTER COLUMN sequence ADD GENERATED ALWAYS AS 
     CACHE 1
 );
 
+ALTER TABLE ONLY merchants.collaborators
+    ADD CONSTRAINT collaborators_pkey PRIMARY KEY (merchant_id, account_id);
+
+ALTER TABLE ONLY merchants.invitations
+    ADD CONSTRAINT invitations_merchant_id_email_key UNIQUE (merchant_id, email);
+
+ALTER TABLE ONLY merchants.invitations
+    ADD CONSTRAINT invitations_pkey PRIMARY KEY (id);
+
+ALTER TABLE ONLY merchants.merchants
+    ADD CONSTRAINT merchants_key_hash_key UNIQUE (key_hash);
+
+ALTER TABLE ONLY merchants.merchants
+    ADD CONSTRAINT merchants_pkey PRIMARY KEY (id);
+
 ALTER TABLE ONLY merchants.notices
     ADD CONSTRAINT notices_pkey PRIMARY KEY (id);
 
@@ -89,9 +148,25 @@ ALTER TABLE ONLY merchants.settlements
 ALTER TABLE ONLY merchants.settlements
     ADD CONSTRAINT settlements_pkey PRIMARY KEY (id);
 
+CREATE INDEX collaborators_account_id_idx ON merchants.collaborators USING btree (account_id);
+
+CREATE INDEX merchants_owner_id_sequence_idx ON merchants.merchants USING btree (owner_id, sequence);
+
+CREATE INDEX merchants_ruc_idx ON merchants.merchants USING btree (ruc);
+
+CREATE INDEX notices_order_id_idx ON merchants.notices USING btree (order_id);
+
 CREATE INDEX notices_to_send ON merchants.notices USING btree (next_attempt_at) WHERE (delivered_at IS NULL);
 
+CREATE INDEX orders_merchant_id_sequence_idx ON merchants.orders USING btree (merchant_id, sequence);
+
 CREATE INDEX settlements_merchant_id_sequence_idx ON merchants.settlements USING btree (merchant_id, sequence);
+
+ALTER TABLE ONLY merchants.collaborators
+    ADD CONSTRAINT collaborators_merchant_id_fkey FOREIGN KEY (merchant_id) REFERENCES merchants.merchants(id);
+
+ALTER TABLE ONLY merchants.invitations
+    ADD CONSTRAINT invitations_merchant_id_fkey FOREIGN KEY (merchant_id) REFERENCES merchants.merchants(id);
 
 ALTER TABLE ONLY merchants.notices
     ADD CONSTRAINT notices_order_id_fkey FOREIGN KEY (order_id) REFERENCES merchants.orders(id);

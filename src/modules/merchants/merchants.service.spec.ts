@@ -6,7 +6,11 @@ import { MerchantMemoryRepository } from './adapters/memory/merchant-memory.repo
 import { NoticeMemoryRepository } from './adapters/memory/notice-memory.repository.js';
 import { OrderMemoryRepository } from './adapters/memory/order-memory.repository.js';
 import type { MerchantWebhook } from './contracts/merchant-webhook.interface.js';
-import type { Merchant } from './domain/merchant/merchant.model.js';
+import {
+  MerchantNotActiveError,
+  OwnMerchantPurchaseError,
+} from './domain/merchant/merchant.errors.js';
+import { Merchant } from './domain/merchant/merchant.js';
 import {
   InvalidOrderError,
   InvalidOrderStateError,
@@ -14,21 +18,28 @@ import {
   OrderNotFoundError,
 } from './domain/order/order.errors.js';
 import type { NewOrder } from './domain/order/order.model.js';
+import { TeamMemoryRepository } from './adapters/memory/team-memory.repository.js';
+import { describeKey } from './merchant-accounts.service.js';
 import { MerchantsService } from './merchants.service.js';
 
 const pen = (cents: number) => Money.of(cents, 'PEN');
 
-const store: Merchant = {
+const store = Merchant.restore({
+  ...describeKey('key-1'),
   id: 'store-1',
+  ownerId: 'rosa',
   name: 'Tienda',
   returnOrigins: ['https://tienda.pe'],
   webhookUrl: 'https://tienda.pe/webhook',
   webhookSecret: 'secret',
-};
-const otherStore: Merchant = {
-  ...store,
+  status: 'active',
+  createdAt: new Date(0),
+});
+const otherStore = Merchant.restore({
+  ...store.toData(),
+  ...describeKey('key-2'),
   id: 'store-2',
-};
+});
 const input: NewOrder = {
   merchantOrderId: 'A-1',
   amount: pen(300_00),
@@ -40,6 +51,7 @@ const input: NewOrder = {
 describe('MerchantsService', () => {
   let now: Date;
   let unitOfWork: MemoryUnitOfWork;
+  let merchantRepository: MerchantMemoryRepository;
   let merchants: MerchantsService;
   const record = vi.fn<AccountingService['record']>();
   const reverse = vi.fn<AccountingService['reverse']>();
@@ -53,19 +65,21 @@ describe('MerchantsService', () => {
     send.mockReset().mockResolvedValue(true);
     now = new Date('2026-01-10T12:00:00Z');
     unitOfWork = new MemoryUnitOfWork();
+    merchantRepository = new MerchantMemoryRepository(unitOfWork, [
+      store.toData(),
+      otherStore.toData(),
+    ]);
     merchants = new MerchantsService(
-      new MerchantMemoryRepository([
-        { merchant: store, key: 'key-1' },
-        { merchant: otherStore, key: 'key-2' },
-      ]),
+      merchantRepository,
       new OrderMemoryRepository(unitOfWork),
       new NoticeMemoryRepository(unitOfWork),
-      { send },
+      { send, sendTest: vi.fn<MerchantWebhook['sendTest']>() },
       { record, reverse } as unknown as AccountingService,
       unitOfWork,
       new MemoryEventBus(unitOfWork),
       { notify },
       { now: () => new Date(now) },
+      new TeamMemoryRepository(unitOfWork),
     );
   });
 
@@ -77,9 +91,45 @@ describe('MerchantsService', () => {
   };
 
   it('identifica a la tienda solo por su clave', async () => {
-    expect(await merchants.authenticate('key-1')).toBe(store);
+    expect(await merchants.authenticate('key-1')).toEqual(store);
     expect(await merchants.authenticate('store-1')).toBeUndefined();
     expect(await merchants.authenticate('')).toBeUndefined();
+  });
+
+  it('suspendida no vende, pero conserva sus ventas y puede devolverlas', async () => {
+    const [sold, pending] = [
+      await register(),
+      (
+        await merchants.registerOrder(store, {
+          ...input,
+          merchantOrderId: 'A-2',
+        })
+      ).orderId,
+    ];
+    await merchants.settleMerchant(sold);
+    const suspended = Merchant.restore(store.toData());
+    suspended.suspend();
+    await merchantRepository.save(suspended);
+
+    await expect(
+      merchants.registerOrder(suspended, { ...input, merchantOrderId: 'A-3' }),
+    ).rejects.toThrow(MerchantNotActiveError);
+    await expect(merchants.assertCanBuy(pending, 'ana')).rejects.toThrow(
+      MerchantNotActiveError,
+    );
+    await merchants.returnOrder(sold);
+    expect(await statusOf(sold)).toBe('returned');
+  });
+
+  it('el dueño no puede comprar en su tienda', async () => {
+    const orderId = await register();
+
+    await expect(merchants.assertCanBuy(orderId, 'rosa')).rejects.toThrow(
+      OwnMerchantPurchaseError,
+    );
+    await expect(merchants.assertCanBuy(orderId, 'ana')).resolves.toBe(
+      undefined,
+    );
   });
 
   it('registra el pedido y repetirlo devuelve el mismo enlace', async () => {

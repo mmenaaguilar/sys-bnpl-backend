@@ -41,7 +41,10 @@ export class RequestCredit {
 
   /** Solo consulta: no reserva cupo ni guarda nada. */
   async quote(customerId: string, orderId: string): Promise<CreditQuote> {
-    const credit = this.build(customerId, await this.findOrder(orderId));
+    const credit = this.build(
+      customerId,
+      await this.findOrder(orderId, customerId),
+    );
     const { installments, terms, total } = credit.toData();
     return {
       orderId,
@@ -72,16 +75,23 @@ export class RequestCredit {
         }
         return existing.id;
       }
-      const credit = this.build(customerId, await this.findOrder(orderId));
+      const credit = this.build(
+        customerId,
+        await this.findOrder(orderId, customerId),
+      );
       await this.risk.reserveLimit(customerId, credit.id, credit.total);
       await this.credits.save(credit);
       return credit.id;
     });
   }
 
-  private async findOrder(orderId: string): Promise<OrderSummary> {
+  private async findOrder(
+    orderId: string,
+    customerId: string,
+  ): Promise<OrderSummary> {
     const order = await this.merchants.getOrder(orderId);
     if (order?.status !== 'pending') throw new OrderNotAvailableError();
+    await this.merchants.assertCanBuy(orderId, customerId);
     return order;
   }
 

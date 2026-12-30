@@ -1,5 +1,5 @@
 import type { Money } from '../../../../kernel/money/money.js';
-import type { Merchant } from '../merchant/merchant.model.js';
+import type { MerchantData } from '../merchant/merchant.model.js';
 import { InvalidOrderError, InvalidOrderStateError } from './order.errors.js';
 import type {
   NewOrder,
@@ -14,7 +14,7 @@ export class Order {
 
   static register(
     input: NewOrder,
-    merchant: Merchant,
+    merchant: Pick<MerchantData, 'id' | 'returnOrigins'>,
     context: Pick<OrderData, 'id' | 'commissionPercent' | 'createdAt'>,
   ): Order {
     if (!input.merchantOrderId.trim() || !input.description.trim()) {

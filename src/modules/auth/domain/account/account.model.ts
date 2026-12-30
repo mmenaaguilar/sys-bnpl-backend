@@ -1,6 +1,7 @@
 import type { LinkedIdentity } from './identity.model.js';
 
-export type AccountRole = 'customer' | 'admin';
+/** Cada rol incluye los permisos de los anteriores. */
+export type AccountRole = 'customer' | 'collaborator' | 'owner' | 'admin';
 
 export interface Profile {
   readonly name: string;

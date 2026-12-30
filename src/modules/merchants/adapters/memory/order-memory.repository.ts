@@ -1,7 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { MemoryUnitOfWork } from '../../../../infrastructure/adapters/memory.unit-of-work.js';
+import { Money } from '../../../../kernel/money/money.js';
 import type { OrderRepository } from '../../contracts/order-repository.interface.js';
-import type { OrderData, Settlement } from '../../domain/order/order.model.js';
+import type {
+  OrderData,
+  Settlement,
+  SettlementTotals,
+} from '../../domain/order/order.model.js';
 import { Order } from '../../domain/order/order.js';
 
 @Injectable()
@@ -35,6 +40,34 @@ export class OrderMemoryRepository implements OrderRepository {
         order.merchantOrderId === merchantOrderId,
     );
     return data && Order.restore(data);
+  }
+
+  async findRecent(merchantId: string, limit: number): Promise<Order[]> {
+    return [...this.orders.values()]
+      .filter((order) => order.merchantId === merchantId)
+      .toReversed()
+      .slice(0, limit)
+      .map((data) => Order.restore(data));
+  }
+
+  async sumSettlements(merchantId: string): Promise<SettlementTotals> {
+    const settlements = await this.findSettlements(merchantId);
+    const sum = (
+      type: Settlement['type'],
+      field: 'amount' | 'commission' | 'net',
+    ) =>
+      Money.sum(
+        settlements.filter((item) => item.type === type).map((i) => i[field]),
+        'PEN',
+      );
+    return {
+      sales: sum('payment', 'amount'),
+      returns: sum('return', 'amount'),
+      commission: sum('payment', 'commission').subtract(
+        sum('return', 'commission'),
+      ),
+      net: sum('payment', 'net').subtract(sum('return', 'net')),
+    };
   }
 
   async addSettlement(settlement: Settlement): Promise<void> {

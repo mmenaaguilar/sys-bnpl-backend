@@ -1,5 +1,5 @@
 import { Money } from '../../../../kernel/money/money.js';
-import type { Merchant } from '../merchant/merchant.model.js';
+import type { MerchantData } from '../merchant/merchant.model.js';
 import { InvalidOrderError, InvalidOrderStateError } from './order.errors.js';
 import type { NewOrder } from './order.model.js';
 import { Order } from './order.js';
@@ -7,12 +7,9 @@ import { Order } from './order.js';
 const pen = (cents: number) => Money.of(cents, 'PEN');
 const createdAt = new Date('2026-01-10T12:00:00Z');
 
-const store: Merchant = {
+const store: Pick<MerchantData, 'id' | 'returnOrigins'> = {
   id: 'store-1',
-  name: 'Tienda',
   returnOrigins: ['https://tienda.pe'],
-  webhookUrl: 'https://tienda.pe/webhook',
-  webhookSecret: 'secret',
 };
 const input: NewOrder = {
   merchantOrderId: 'A-1',

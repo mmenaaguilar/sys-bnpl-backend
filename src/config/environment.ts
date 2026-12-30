@@ -7,6 +7,14 @@ export const environment = {
       '',
     );
   },
+  /** Indica si corre en la computadora de quien desarrolla. */
+  get isLocal(): boolean {
+    return ['development', 'test'].includes(process.env.NODE_ENV ?? '');
+  },
+  /** Clave que cifra los secretos guardados: 32 bytes en hexadecimal. */
+  get encryptionKey(): string | undefined {
+    return process.env.ENCRYPTION_KEY || undefined;
+  },
   /** Conexión a PostgreSQL, o `undefined` para guardar en memoria. */
   get databaseUrl(): string | undefined {
     return process.env.DATABASE_URL || undefined;
