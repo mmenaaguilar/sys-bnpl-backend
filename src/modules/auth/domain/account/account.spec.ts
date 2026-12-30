@@ -35,6 +35,17 @@ describe('Account', () => {
     });
   });
 
+  it('cambia de rol sin perder sus datos', () => {
+    const account = create();
+    account.completeProfile({ name: 'Ana Quispe', dni: '40000001' });
+    account.changeRole('owner');
+
+    expect(account.summary()).toMatchObject({
+      role: 'owner',
+      name: 'Ana Quispe',
+    });
+  });
+
   it('un administrador no necesita completar datos', () => {
     expect(create('admin').summary().role).toBe('admin');
   });

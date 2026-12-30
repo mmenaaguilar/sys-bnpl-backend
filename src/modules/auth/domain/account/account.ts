@@ -7,6 +7,7 @@ import {
 } from './account.errors.js';
 import type {
   AccountData,
+  AccountRole,
   AccountSummary,
   NewAccount,
   PasswordRules,
@@ -77,6 +78,14 @@ export class Account {
     }
   }
 
+  get role(): AccountRole {
+    return this.data.role;
+  }
+
+  changeRole(role: AccountRole): void {
+    this.data = { ...this.data, role };
+  }
+
   changePassword(passwordHash: string): void {
     this.data = { ...this.data, passwordHash };
   }
@@ -99,7 +108,7 @@ export class Account {
 
   summary(): AccountSummary {
     const { id, email, role, profile, passwordHash } = this.data;
-    const isNewcomer = role === 'customer' && !profile;
+    const isNewcomer = role !== 'admin' && !profile;
     return {
       id,
       email,

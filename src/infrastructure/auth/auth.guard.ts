@@ -13,7 +13,11 @@ import {
   type Authenticators,
 } from '../contracts/authenticator.interface.js';
 import { ALLOWED_ROLES, IS_PUBLIC } from './access.decorators.js';
-import type { AuthenticatedRequest, Role } from './authenticated-user.js';
+import {
+  type AuthenticatedRequest,
+  hasRole,
+  type Role,
+} from './authenticated-user.js';
 
 /** Toda ruta exige un usuario identificado, salvo las públicas. */
 @Injectable()
@@ -39,7 +43,7 @@ export class AuthGuard implements CanActivate {
       ALLOWED_ROLES,
       targets,
     );
-    if (allowed && !allowed.includes(user.role)) {
+    if (allowed && !allowed.some((role) => hasRole(user, role))) {
       throw new ForbiddenException('No tienes permiso para esta acción.');
     }
 

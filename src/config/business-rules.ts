@@ -65,8 +65,7 @@ export const businessRules = {
     passwordAttempts: { maxAttempts: 5, windowMinutes: 15 },
     /** Minutos desde que entró en que puede cambiar su contraseña. */
     passwordChangeMinutes: 15,
-    /** Duración de la sesión según quién entra. */
-    sessionHours: { customer: 30 * 24, admin: 8 },
+    sessionHours: { standard: 30 * 24, admin: 8 },
   },
   payment: {
     attemptWindowMinutes: 10,

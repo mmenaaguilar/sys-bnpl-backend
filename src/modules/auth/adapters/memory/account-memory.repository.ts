@@ -3,7 +3,10 @@ import { MemoryUnitOfWork } from '../../../../infrastructure/adapters/memory.uni
 import type { LinkedIdentity } from '../../domain/account/identity.model.js';
 import type { AccountRepository } from '../../contracts/account-repository.interface.js';
 import { Account } from '../../domain/account/account.js';
-import type { AccountData } from '../../domain/account/account.model.js';
+import type {
+  AccountData,
+  AccountRole,
+} from '../../domain/account/account.model.js';
 import { readDemoAccounts } from '../demo-accounts.js';
 
 @Injectable()
@@ -46,6 +49,12 @@ export class AccountMemoryRepository implements AccountRepository {
 
   async findByDni(dni: string): Promise<Account | undefined> {
     return this.findWhere(({ profile }) => profile?.dni === dni);
+  }
+
+  async findByRole(role: AccountRole): Promise<Account[]> {
+    return [...this.accounts.values()]
+      .filter((account) => account.role === role)
+      .map((account) => Account.restore(account));
   }
 
   private findWhere(

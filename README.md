@@ -77,7 +77,8 @@ npm run test:db
 ## Acceso
 
 - **Clientes y administradores:** entran con un código de un solo uso que llega a su correo o, si la crearon, con su contraseña. También con Google, si está activo. Quien la olvida entra con un código y crea otra. La sesión va en una cookie `HttpOnly` y se puede anular al instante.
-- **Administrador:** solo el correo de `ADMIN_EMAIL`, si se configura antes de que entre por primera vez.
+- **Roles:** cada cuenta tiene uno: `customer`, `collaborator`, `owner` o `admin`. Cada uno incluye los permisos de los anteriores.
+- **Administrador:** solo el correo de `ADMIN_EMAIL`, aunque la cuenta ya exista. Se revisa al arrancar; si lo cambias, el anterior deja de administrar y ambos deben volver a entrar.
 - **Tiendas:** su servidor envía su clave en `x-merchant-key`.
 - **Clientes de prueba:** `ana@example.com`, `luis@example.com` y `rosa@example.com`, solo con `NODE_ENV=development`.
 
