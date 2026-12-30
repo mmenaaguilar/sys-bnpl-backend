@@ -1,12 +1,22 @@
 import {
+  InvalidCompanyError,
   InvalidMerchantError,
+  MerchantClosedError,
   MerchantNotActiveError,
+  MissingCompanyError,
   OwnMerchantPurchaseError,
 } from './merchant.errors.js';
-import type { NewMerchant } from './merchant.model.js';
+import type { Company, NewMerchant } from './merchant.model.js';
 import { Merchant } from './merchant.js';
 
-const input: NewMerchant = {
+const company = {
+  ruc: '20100070970',
+  legalName: 'Café Rosa S.A.C.',
+  address: 'Av. Bolognesi 123',
+  phone: '952000111',
+};
+const input: NewMerchant & { company: Company } = {
+  company,
   id: 'store-1',
   ownerId: 'rosa',
   name: '  Café   Rosa ',
@@ -45,6 +55,48 @@ describe('Merchant', () => {
     expect(() => merchant.assertCanSellTo('ana')).toThrow(
       MerchantNotActiveError,
     );
+  });
+
+  it('sin los datos de la empresa no se aprueba, salvo las de prueba', () => {
+    const data = { ...register().toData(), company: undefined };
+    const merchant = Merchant.restore(data);
+    expect(() => merchant.activate()).toThrow(MissingCompanyError);
+
+    merchant.updateCompany(company);
+    expect(() => merchant.activate()).not.toThrow();
+    const demo = Merchant.restore({ ...data, ownerId: undefined });
+    expect(() => demo.activate()).not.toThrow();
+  });
+
+  it('aprobada, solo cambia la dirección y el teléfono de la empresa', () => {
+    const merchant = register();
+    merchant.updateCompany({ ...company, ruc: '20131312955' });
+    merchant.updateCompany(company);
+    merchant.activate();
+    merchant.updateCompany({ ...company, phone: '052111222' });
+
+    expect(merchant.toData().company?.phone).toBe('052111222');
+    expect(() =>
+      merchant.updateCompany({ ...company, ruc: '20131312955' }),
+    ).toThrow(InvalidCompanyError);
+  });
+
+  it('desvinculada no vende, no cambia ni vuelve a activarse', () => {
+    const merchant = register();
+    merchant.activate();
+    merchant.close();
+
+    expect(() => merchant.assertCanSell()).toThrow(MerchantNotActiveError);
+    for (const action of [
+      () => merchant.activate(),
+      () => merchant.suspend(),
+      () => merchant.update(input, production),
+      () => merchant.updateCompany(company),
+      () => merchant.changeKey({ keyHash: 'x', keyHint: 'x' }),
+      () => merchant.changeWebhookSecret('x'),
+    ]) {
+      expect(action).toThrow(MerchantClosedError);
+    }
   });
 
   it('el resumen no incluye claves', () => {

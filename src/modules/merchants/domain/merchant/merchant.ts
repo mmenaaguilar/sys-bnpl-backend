@@ -1,10 +1,15 @@
+import { parseCompany } from './company.js';
 import {
+  InvalidCompanyError,
   InvalidMerchantError,
+  MerchantClosedError,
   MerchantNotActiveError,
+  MissingCompanyError,
   OwnMerchantPurchaseError,
 } from './merchant.errors.js';
 import type {
   AddressPolicy,
+  Company,
   MerchantData,
   MerchantKey,
   MerchantSettings,
@@ -20,10 +25,14 @@ const MAX_ORIGINS = 5;
 export class Merchant {
   private constructor(private data: MerchantData) {}
 
-  static register(merchant: NewMerchant, policy: AddressPolicy): Merchant {
+  static register(
+    merchant: NewMerchant & { readonly company: Company },
+    policy: AddressPolicy,
+  ): Merchant {
     return new Merchant({
       ...merchant,
       ...parseSettings(merchant, policy),
+      company: parseCompany(merchant.company),
       status: 'pending',
     });
   }
@@ -54,32 +63,77 @@ export class Merchant {
     return this.data.ownerId === accountId;
   }
 
+  get ruc(): string | undefined {
+    return this.data.company?.ruc;
+  }
+
+  get isClosed(): boolean {
+    return this.data.status === 'closed';
+  }
+
+  /** Ya la revisó el administrador. */
+  get wasApproved(): boolean {
+    return this.data.status === 'active' || this.data.status === 'suspended';
+  }
+
+  /** Aprobada, conserva el RUC y la razón social que se revisaron. */
+  updateCompany(changes: Company): void {
+    this.assertOpen();
+    const company = parseCompany(changes);
+    const { company: current } = this.data;
+    const isSame =
+      company.ruc === current?.ruc && company.legalName === current.legalName;
+    if (current && this.wasApproved && !isSame) {
+      throw new InvalidCompanyError(
+        'El RUC y la razón social no cambian después de aprobarla. Registra otra tienda.',
+      );
+    }
+    this.data = { ...this.data, company };
+  }
+
   update(settings: MerchantSettings, policy: AddressPolicy): void {
+    this.assertOpen();
     this.data = { ...this.data, ...parseSettings(settings, policy) };
   }
 
   /** La clave anterior deja de servir. */
   changeKey({ keyHash, keyHint }: MerchantKey): void {
+    this.assertOpen();
     this.data = { ...this.data, keyHash, keyHint };
   }
 
   /** Los avisos siguientes, también los reintentos, llevan la firma nueva. */
   changeWebhookSecret(webhookSecret: string): void {
+    this.assertOpen();
     this.data = { ...this.data, webhookSecret };
   }
 
   /** Aprueba una tienda nueva o reactiva una suspendida. */
   activate(): void {
+    this.assertOpen();
+    if (this.data.ownerId && !this.data.company) {
+      throw new MissingCompanyError();
+    }
     this.data = { ...this.data, status: 'active' };
   }
 
   /** Deja de vender, pero conserva sus ventas y puede devolverlas. */
   suspend(): void {
+    this.assertOpen();
     this.data = { ...this.data, status: 'suspended' };
+  }
+
+  /** La desvincula para siempre. Sus ventas y sus avisos continúan. */
+  close(): void {
+    this.data = { ...this.data, status: 'closed' };
   }
 
   assertCanSell(): void {
     if (this.data.status !== 'active') throw new MerchantNotActiveError();
+  }
+
+  private assertOpen(): void {
+    if (this.isClosed) throw new MerchantClosedError();
   }
 
   /** Impide que el dueño se compre a sí mismo y cobre por adelantado. */

@@ -1,6 +1,7 @@
 import { MemoryEventBus } from '../../../../infrastructure/adapters/memory.event-bus.js';
 import { MemoryUnitOfWork } from '../../../../infrastructure/adapters/memory.unit-of-work.js';
 import { NOTICE_READY } from '../../domain/notice/notice.events.js';
+import type { MerchantAccountsService } from '../../merchant-accounts.service.js';
 import type { MerchantsService } from '../../merchants.service.js';
 import { MerchantsJobs } from '../jobs/merchants.jobs.js';
 import { MerchantsListener } from './merchants.listener.js';
@@ -16,7 +17,9 @@ describe('MerchantsListener', () => {
     const jobs = new MerchantsJobs({
       sendPendingNotices,
     } as unknown as MerchantsService);
-    new MerchantsListener(events, jobs).onModuleInit();
+    const refreshRole = vi.fn(async () => undefined);
+    const accounts = { refreshRole } as unknown as MerchantAccountsService;
+    new MerchantsListener(events, jobs, accounts).onModuleInit();
     return {
       unitOfWork,
       jobs,

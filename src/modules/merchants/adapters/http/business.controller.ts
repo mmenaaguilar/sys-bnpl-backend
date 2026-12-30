@@ -11,7 +11,10 @@ import {
 import { AllowRoles } from '../../../../infrastructure/auth/access.decorators.js';
 import type { AuthenticatedUser } from '../../../../infrastructure/auth/authenticated-user.js';
 import { CurrentUser } from '../../../../infrastructure/auth/current-user.decorator.js';
-import type { MerchantSettings } from '../../domain/merchant/merchant.model.js';
+import type {
+  Company,
+  MerchantSettings,
+} from '../../domain/merchant/merchant.model.js';
 import { MerchantActivityService } from '../../merchant-activity.service.js';
 import { MerchantAccountsService } from '../../merchant-accounts.service.js';
 
@@ -19,7 +22,7 @@ const MAX_TEXT_LENGTH = 500;
 const MAX_ORIGINS = 20;
 
 /** Tiendas de quien inició sesión. */
-@AllowRoles('customer')
+@AllowRoles('owner')
 @Controller('business/merchants')
 export class BusinessController {
   constructor(
@@ -32,9 +35,30 @@ export class BusinessController {
     return this.accounts.findOwn(user.id);
   }
 
+  /** Con la primera, un cliente pasa a ser dueño. */
+  @AllowRoles('customer')
   @Post()
   register(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown) {
-    return this.accounts.register(user.id, parseSettings(body));
+    const { company } = (body ?? {}) as Record<string, unknown>;
+    return this.accounts.register(user.id, {
+      ...parseSettings(body),
+      company: parseCompany(company),
+    });
+  }
+
+  @Put(':id/company')
+  updateCompany(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ) {
+    return this.accounts.updateCompany(user.id, id, parseCompany(body));
+  }
+
+  @Post(':id/close')
+  @HttpCode(200)
+  close(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.accounts.close(user.id, id);
   }
 
   @Put(':id')
@@ -81,6 +105,23 @@ export class BusinessController {
   ) {
     return this.accounts.changeWebhookSecret(user.id, id);
   }
+}
+
+function parseCompany(body: unknown): Company {
+  const data = (body ?? {}) as Record<string, unknown>;
+  const text = (field: keyof Company): string => {
+    const value = data[field];
+    if (typeof value !== 'string' || value.length > MAX_TEXT_LENGTH) {
+      throw new BadRequestException(`El campo ${field} no es válido.`);
+    }
+    return value;
+  };
+  return {
+    ruc: text('ruc'),
+    legalName: text('legalName'),
+    address: text('address'),
+    phone: text('phone'),
+  };
 }
 
 function parseSettings(body: unknown): MerchantSettings {

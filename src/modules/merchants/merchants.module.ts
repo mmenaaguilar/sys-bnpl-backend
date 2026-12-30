@@ -4,6 +4,7 @@ import { environment } from '../../config/environment.js';
 import { SecretCipher } from '../../infrastructure/adapters/crypto/secret-cipher.js';
 import { MemoryUnitOfWork } from '../../infrastructure/adapters/memory.unit-of-work.js';
 import { PostgresDatabase } from '../../infrastructure/adapters/postgres/postgres.database.js';
+import { AuthModule } from '../auth/index.js';
 import { AccountingModule } from '../accounting/index.js';
 import { AdminMerchantsController } from './adapters/http/admin-merchants.controller.js';
 import { BusinessController } from './adapters/http/business.controller.js';
@@ -28,7 +29,7 @@ import { ORDER_REPOSITORY } from './contracts/order-repository.interface.js';
 import { MerchantsService } from './merchants.service.js';
 
 @Module({
-  imports: [AccountingModule],
+  imports: [AccountingModule, AuthModule],
   controllers: [
     MerchantsController,
     BusinessController,

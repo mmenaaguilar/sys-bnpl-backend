@@ -14,6 +14,12 @@ const data: MerchantData = {
   keyHash: 'hash-1',
   keyHint: 'abcd',
   status: 'pending',
+  company: {
+    ruc: '20100070970',
+    legalName: 'Café Rosa S.A.C.',
+    address: 'Av. Bolognesi 123',
+    phone: '952000111',
+  },
   createdAt: new Date('2026-01-10T12:00:00Z'),
 };
 
@@ -36,6 +42,7 @@ describe('Tiendas en PostgreSQL', () => {
       await repository().findById('store-1'),
       await repository().findByKeyHash('hash-1'),
       (await repository().findByOwner('rosa'))[0],
+      (await repository().findByRuc('20100070970'))[0],
       (await repository().findAll())[0],
     ]) {
       expect(found?.toData()).toEqual(data);

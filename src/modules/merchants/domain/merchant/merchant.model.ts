@@ -1,6 +1,19 @@
 export type MerchantStatus =
   /** Espera que el administrador la apruebe. */
-  'pending' | 'active' | 'suspended';
+  | 'pending'
+  | 'active'
+  | 'suspended'
+  /** Su dueño la desvinculó. No vuelve a vender. */
+  | 'closed';
+
+export interface Company {
+  readonly ruc: string;
+  /** Razón social. */
+  readonly legalName: string;
+  /** Dirección fiscal. */
+  readonly address: string;
+  readonly phone: string;
+}
 
 export interface MerchantSettings {
   readonly name: string;
@@ -20,6 +33,8 @@ export interface NewMerchant extends MerchantSettings, MerchantKey {
   readonly id: string;
   /** Cuenta del dueño. Las tiendas de prueba no tienen. */
   readonly ownerId?: string;
+  /** Falta solo en las tiendas de prueba y en las anteriores al RUC. */
+  readonly company?: Company;
   /** Firma los avisos que se envían a la tienda. */
   readonly webhookSecret: string;
   readonly createdAt: Date;

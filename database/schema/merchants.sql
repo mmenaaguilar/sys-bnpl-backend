@@ -12,7 +12,12 @@ CREATE TABLE merchants.merchants (
     key_hint text NOT NULL,
     status text NOT NULL,
     created_at timestamp with time zone NOT NULL,
-    CONSTRAINT merchants_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'active'::text, 'suspended'::text])))
+    ruc text,
+    legal_name text,
+    address text,
+    phone text,
+    CONSTRAINT merchants_check CHECK ((num_nulls(ruc, legal_name, address, phone) = ANY (ARRAY[0, 4]))),
+    CONSTRAINT merchants_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'active'::text, 'suspended'::text, 'closed'::text])))
 );
 
 ALTER TABLE merchants.merchants ALTER COLUMN sequence ADD GENERATED ALWAYS AS IDENTITY (
@@ -120,6 +125,8 @@ ALTER TABLE ONLY merchants.settlements
     ADD CONSTRAINT settlements_pkey PRIMARY KEY (id);
 
 CREATE INDEX merchants_owner_id_sequence_idx ON merchants.merchants USING btree (owner_id, sequence);
+
+CREATE INDEX merchants_ruc_idx ON merchants.merchants USING btree (ruc);
 
 CREATE INDEX notices_order_id_idx ON merchants.notices USING btree (order_id);
 

@@ -3,12 +3,19 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { allowUserHeaders } from '../../../../../test/header.authenticator.js';
+import {
+  addAccounts,
+  company,
+  roleOf,
+} from '../../../../../test/accounts.fixture.js';
+import { AuthService } from '../../../auth/index.js';
 import { AppModule } from '../../../../app.module.js';
 
 const settings = {
   name: 'Café Rosa',
   returnOrigins: ['https://cafe.pe'],
   webhookUrl: 'https://cafe.pe/avisos',
+  company,
 };
 const order = {
   merchantOrderId: 'C-1',
@@ -28,6 +35,11 @@ describe('Panel de tiendas', () => {
     app = module.createNestApplication();
     allowUserHeaders(app);
     await app.init();
+    await addAccounts(app, {
+      rosa: '40000003',
+      luis: '40000002',
+      'admin-1': '40000004',
+    });
   });
 
   afterEach(() => app.close());
@@ -42,8 +54,8 @@ describe('Panel de tiendas', () => {
       [method](path)
       .set({ 'x-user-id': id, 'x-user-role': role })
       .send(body);
-  const rosa = ['rosa', 'customer'] as const;
-  const luis = ['luis', 'customer'] as const;
+  const rosa = ['rosa', 'owner'] as const;
+  const luis = ['luis', 'owner'] as const;
   const admin = ['admin-1', 'admin'] as const;
   const own = '/business/merchants';
   const register = async () =>
@@ -79,6 +91,81 @@ describe('Panel de tiendas', () => {
 
     await call('post', `/admin/merchants/${merchant.id}/suspend`, admin);
     await sell(key).expect(422);
+  });
+
+  it('registrar la primera tienda convierte al cliente en dueño', async () => {
+    const customer = ['rosa', 'customer'] as const;
+    await call('get', own, customer).expect(403);
+    await call('post', own, customer, settings).expect(201);
+
+    expect(await roleOf(app, 'rosa')).toBe('owner');
+    await call('post', own, admin, {
+      ...settings,
+      company: { ...company, ruc: '20131312955' },
+    }).expect(201);
+    expect((await call('get', own, admin)).body).toHaveLength(1);
+  });
+
+  it('quien deja de administrar vuelve a ser dueño si tiene tiendas', async () => {
+    const auth = app.get(AuthService);
+    await register();
+    vi.stubEnv('ADMIN_EMAIL', 'rosa@example.com');
+    await auth.syncAdmin();
+    expect(await roleOf(app, 'rosa')).toBe('admin');
+
+    vi.stubEnv('ADMIN_EMAIL', 'admin-1@example.com');
+    await auth.syncAdmin();
+    vi.unstubAllEnvs();
+    expect(await roleOf(app, 'rosa')).toBe('owner');
+    expect(await roleOf(app, 'admin-1')).toBe('admin');
+  });
+
+  it('el RUC de una persona debe contener su DNI', async () => {
+    const withRuc = (ruc: string) => ({
+      ...settings,
+      company: { ...company, ruc },
+    });
+    await call('post', own, luis, withRuc('10400000030')).expect(422);
+    await call('post', own, rosa, withRuc('10400000030')).expect(201);
+    await call('post', own, rosa, withRuc('20100070971')).expect(422);
+    await call('post', own, rosa, { ...settings, company: {} }).expect(400);
+  });
+
+  it('un RUC sin aprobar no se reserva; aprobado, es de una sola cuenta', async () => {
+    const { merchant } = await register();
+    const second = await call('post', own, luis, settings).expect(201);
+    const activate = (id: string) =>
+      call('post', `/admin/merchants/${id}/activate`, admin);
+
+    await activate(merchant.id).expect(200);
+    await activate(second.body.merchant.id).expect(422);
+    await call('post', own, luis, settings).expect(422);
+    await call('post', own, rosa, settings).expect(201);
+  });
+
+  it('el dueño desvincula su tienda y deja de vender', async () => {
+    const { merchant, key } = await register();
+    const path = `${own}/${merchant.id}`;
+    await call('post', `/admin/merchants/${merchant.id}/activate`, admin);
+    await sell(key).expect(200);
+
+    await call('put', `${path}/company`, rosa, {
+      ...company,
+      phone: '052111222',
+    }).expect(200);
+    await call('post', `${path}/close`, luis).expect(422);
+    const { body } = await call('post', `${path}/close`, rosa).expect(200);
+    expect(body).toMatchObject({
+      status: 'closed',
+      company: { phone: '052111222' },
+    });
+    await sell(key).expect(422);
+    await call(
+      'post',
+      `/admin/merchants/${merchant.id}/activate`,
+      admin,
+    ).expect(422);
+    await call('get', `${path}/activity`, rosa).expect(200);
   });
 
   it('las claves se ven una sola vez', async () => {
@@ -142,5 +229,8 @@ describe('Panel de tiendas', () => {
 
     await call('post', own, rosa, settings).expect(422);
     await call('post', own, luis, settings).expect(201);
+    const [first] = (await call('get', own, rosa)).body as { id: string }[];
+    await call('post', `${own}/${first?.id}/close`, rosa).expect(200);
+    await register();
   });
 });

@@ -35,6 +35,10 @@ export class MerchantMemoryRepository implements MerchantRepository {
     return this.filter((merchant) => merchant.ownerId === ownerId);
   }
 
+  async findByRuc(ruc: string): Promise<Merchant[]> {
+    return this.filter(({ company }) => company?.ruc === ruc);
+  }
+
   async findAll(): Promise<Merchant[]> {
     return this.filter(() => true);
   }
