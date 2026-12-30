@@ -1,11 +1,19 @@
 import { Module } from '@nestjs/common';
 import { persisted } from '../../infrastructure/adapters/persistence.js';
+import { environment } from '../../config/environment.js';
+import { SecretCipher } from '../../infrastructure/adapters/crypto/secret-cipher.js';
+import { MemoryUnitOfWork } from '../../infrastructure/adapters/memory.unit-of-work.js';
+import { PostgresDatabase } from '../../infrastructure/adapters/postgres/postgres.database.js';
 import { AccountingModule } from '../accounting/index.js';
+import { AdminMerchantsController } from './adapters/http/admin-merchants.controller.js';
+import { BusinessController } from './adapters/http/business.controller.js';
+import { MerchantPostgresRepository } from './adapters/postgres/merchant-postgres.repository.js';
+import { MerchantAccountsService } from './merchant-accounts.service.js';
 import { MerchantKeyAuthenticator } from './adapters/http/merchant-key.authenticator.js';
 import { MerchantsListener } from './adapters/events/merchants.listener.js';
 import { MerchantsController } from './adapters/http/merchants.controller.js';
 import { MerchantsJobs } from './adapters/jobs/merchants.jobs.js';
-import { readDemoMerchant } from './adapters/memory/demo-merchant.js';
+import { readDemoMerchant } from './adapters/demo-merchant.js';
 import { MerchantMemoryRepository } from './adapters/memory/merchant-memory.repository.js';
 import { NoticeMemoryRepository } from './adapters/memory/notice-memory.repository.js';
 import { OrderPostgresRepository } from './adapters/postgres/order-postgres.repository.js';
@@ -20,15 +28,35 @@ import { MerchantsService } from './merchants.service.js';
 
 @Module({
   imports: [AccountingModule],
-  controllers: [MerchantsController],
+  controllers: [
+    MerchantsController,
+    BusinessController,
+    AdminMerchantsController,
+  ],
   providers: [
     MerchantsService,
+    MerchantAccountsService,
     MerchantsJobs,
     MerchantKeyAuthenticator,
     MerchantsListener,
     {
       provide: MERCHANT_REPOSITORY,
-      useFactory: () => new MerchantMemoryRepository(readDemoMerchant()),
+      inject: [PostgresDatabase, MemoryUnitOfWork],
+      useFactory: (
+        database: PostgresDatabase | null,
+        unitOfWork: MemoryUnitOfWork,
+      ) => {
+        const demo = readDemoMerchant();
+        if (!database) return new MerchantMemoryRepository(unitOfWork, demo);
+        const { encryptionKey } = environment;
+        if (!encryptionKey) {
+          throw new Error(
+            'Falta ENCRYPTION_KEY: cifra las claves de las tiendas en PostgreSQL.',
+          );
+        }
+        const cipher = new SecretCipher(encryptionKey);
+        return new MerchantPostgresRepository(database, cipher, demo);
+      },
     },
     persisted(ORDER_REPOSITORY, OrderMemoryRepository, OrderPostgresRepository),
     persisted(
@@ -36,7 +64,11 @@ import { MerchantsService } from './merchants.service.js';
       NoticeMemoryRepository,
       NoticePostgresRepository,
     ),
-    { provide: MERCHANT_WEBHOOK, useClass: MerchantWebhookSender },
+    {
+      provide: MERCHANT_WEBHOOK,
+      useFactory: () =>
+        new MerchantWebhookSender({ allowsLocal: environment.isLocal }),
+    },
   ],
   exports: [MerchantsService],
 })

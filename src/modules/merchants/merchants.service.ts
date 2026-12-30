@@ -36,7 +36,8 @@ import {
   ORDER_REPOSITORY,
   type OrderRepository,
 } from './contracts/order-repository.interface.js';
-import type { Merchant } from './domain/merchant/merchant.model.js';
+import { MerchantNotFoundError } from './domain/merchant/merchant.errors.js';
+import type { Merchant } from './domain/merchant/merchant.js';
 import {
   NOTICE_READY,
   type NoticeReady,
@@ -53,6 +54,7 @@ import type {
   Settlement,
 } from './domain/order/order.model.js';
 import { Order } from './domain/order/order.js';
+import { describeKey } from './merchant-accounts.service.js';
 
 const { commissionPercent, maxNoticeFailures } = businessRules.merchant;
 
@@ -74,7 +76,7 @@ export class MerchantsService {
 
   /** Identifica a una tienda por su clave secreta. */
   authenticate(key: string): Promise<Merchant | undefined> {
-    return this.merchants.findByKey(key);
+    return this.merchants.findByKeyHash(describeKey(key).keyHash);
   }
 
   /** Repetir el mismo pedido devuelve el mismo enlace. */
@@ -82,7 +84,8 @@ export class MerchantsService {
     merchant: Merchant,
     input: NewOrder,
   ): Promise<{ readonly orderId: string; readonly checkoutUrl: string }> {
-    const order = Order.register(input, merchant, {
+    merchant.assertCanSell();
+    const order = Order.register(input, merchant.toData(), {
       id: randomUUID(),
       commissionPercent,
       createdAt: this.clock.now(),
@@ -123,6 +126,14 @@ export class MerchantsService {
         returnUrl: order.returnUrl,
       }
     );
+  }
+
+  /** Falla si la tienda dejó de vender o si el cliente es su dueño. */
+  async assertCanBuy(orderId: string, customerId: string): Promise<void> {
+    const { merchantId } = (await this.findOrder(orderId)).toData();
+    const merchant = await this.merchants.findById(merchantId);
+    if (!merchant) throw new MerchantNotFoundError();
+    merchant.assertCanSellTo(customerId);
   }
 
   /**
@@ -186,7 +197,7 @@ export class MerchantsService {
 
   private async sendNotice(merchant: Merchant, notice: Notice): Promise<void> {
     const isDelivered = await this.webhook.send(
-      merchant,
+      merchant.toData(),
       notice.toData(),
       this.clock.now(),
     );

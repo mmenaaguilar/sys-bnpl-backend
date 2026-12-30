@@ -15,6 +15,7 @@ beforeAll(async () => {
   await admin.query(`CREATE DATABASE ${name} TEMPLATE test_template`);
   await admin.end();
   process.env.DATABASE_URL = url;
+  process.env.ENCRYPTION_KEY = '0'.repeat(64);
   client = new pg.Client({ connectionString: url });
   await client.connect();
 });

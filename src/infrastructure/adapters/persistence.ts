@@ -11,7 +11,7 @@ export async function openDatabase(): Promise<PostgresDatabase | null> {
     await assertMigrated(databaseUrl);
     return new PostgresDatabase(databaseUrl);
   }
-  if (!['development', 'test'].includes(process.env.NODE_ENV ?? '')) {
+  if (!environment.isLocal) {
     throw new Error('Falta DATABASE_URL: en memoria los datos se perderían.');
   }
   return null;
