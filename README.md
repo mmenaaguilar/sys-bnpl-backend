@@ -38,7 +38,24 @@ Sin `DATABASE_URL` los datos se guardan en memoria y se borran al reiniciar; sol
 2. Inicia PostgreSQL: `docker compose up --detach --wait postgres`.
 3. Aplica las migraciones: `npm run db:migrate`. Repítelo cuando haya una nueva; sin ella la aplicación no arranca.
 
-La clave se fija la primera vez que se inicia. Las tiendas de prueba y los cobros de la pasarela simulada siguen en memoria. Las carpetas y reglas están en [database/README.md](database/README.md).
+La clave se fija la primera vez que se inicia. Las tiendas de prueba y los cobros de la pasarela simulada siguen en memoria.
+
+La carpeta `database/` contiene:
+
+- `migrations/`: los cambios, en orden.
+- `schema/`: cómo está la base hoy, un archivo por módulo. Se genera; no se edita a mano.
+
+Para cambiar la base:
+
+1. Crea el siguiente archivo en `migrations/`, como `0009_add_phone.sql`. Nunca edites uno que ya se aplicó.
+2. Con Docker Desktop abierto, ejecuta `npm run db:schema` para actualizar `schema/`.
+3. Ejecuta `npm run test:db` y luego `npm run db:migrate`.
+
+Reglas:
+
+- Cada módulo tiene su propio esquema y no enlaza tablas de otro: guarda solo el identificador.
+- El dinero se guarda en céntimos enteros (`bigint`) con su moneda. Las fechas, con zona horaria (`timestamptz`).
+- Lo que no puede repetirse lo impide también la base, con `UNIQUE`.
 
 ## Dependencias
 
