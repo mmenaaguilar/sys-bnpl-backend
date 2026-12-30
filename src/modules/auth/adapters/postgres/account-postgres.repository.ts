@@ -42,6 +42,7 @@ export class AccountPostgresRepository
            (id, email, role, created_at, name, dni, password_hash)
          VALUES ($1, $2, $3, $4, $5, $6, $7)
          ON CONFLICT (id) DO UPDATE SET
+           role = excluded.role,
            name = excluded.name,
            dni = excluded.dni,
            password_hash = excluded.password_hash`,
@@ -58,34 +59,39 @@ export class AccountPostgresRepository
     });
   }
 
-  findById(id: string): Promise<Account | undefined> {
-    return this.findWhere('id = $1', [id]);
+  async findById(id: string): Promise<Account | undefined> {
+    return (await this.findWhere('id = $1', [id]))[0];
   }
 
-  findByEmail(email: string): Promise<Account | undefined> {
-    return this.findWhere('email = $1', [email]);
+  async findByEmail(email: string): Promise<Account | undefined> {
+    return (await this.findWhere('email = $1', [email]))[0];
   }
 
-  findByDni(dni: string): Promise<Account | undefined> {
-    return this.findWhere('dni = $1', [dni]);
+  async findByDni(dni: string): Promise<Account | undefined> {
+    return (await this.findWhere('dni = $1', [dni]))[0];
   }
 
-  findByIdentity({
+  findByRole(role: AccountRole): Promise<Account[]> {
+    return this.findWhere('role = $1', [role]);
+  }
+
+  async findByIdentity({
     provider,
     subject,
   }: LinkedIdentity): Promise<Account | undefined> {
-    return this.findWhere(
+    const [account] = await this.findWhere(
       `id = (SELECT account_id FROM auth.identities
              WHERE provider = $1 AND subject = $2)`,
       [provider, subject],
     );
+    return account;
   }
 
   private async findWhere(
     condition: string,
     values: readonly string[],
-  ): Promise<Account | undefined> {
-    const [row] = await this.database.query<AccountRow>(
+  ): Promise<Account[]> {
+    const rows = await this.database.query<AccountRow>(
       `SELECT *, (
          SELECT coalesce(json_agg(json_build_object(
            'provider', provider, 'subject', subject)), '[]')
@@ -94,16 +100,19 @@ export class AccountPostgresRepository
        FROM auth.accounts WHERE ${condition}`,
       values,
     );
-    if (!row) return undefined;
-    const { id, email, role, name, dni, identities } = row;
-    return Account.restore({
-      id,
-      email,
-      role,
-      createdAt: row.created_at,
-      profile: name !== null && dni !== null ? { name, dni } : undefined,
-      passwordHash: optional(row.password_hash),
-      identities,
-    });
+    return rows.map(toAccount);
   }
+}
+
+function toAccount(row: AccountRow): Account {
+  const { id, email, role, name, dni, identities } = row;
+  return Account.restore({
+    id,
+    email,
+    role,
+    createdAt: row.created_at,
+    profile: name !== null && dni !== null ? { name, dni } : undefined,
+    passwordHash: optional(row.password_hash),
+    identities,
+  });
 }

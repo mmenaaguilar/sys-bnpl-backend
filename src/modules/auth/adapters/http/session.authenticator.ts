@@ -26,6 +26,7 @@ export class SessionAuthenticator implements Authenticator, OnModuleInit {
     const account = token ? await this.auth.findSession(token) : undefined;
     if (!account) return undefined;
     assertOwnOrigin(request);
-    return { id: account.id, role: account.role };
+    const { id, role, name } = account;
+    return { id, role, needsProfile: !name };
   }
 }

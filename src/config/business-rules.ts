@@ -48,6 +48,9 @@ export const businessRules = {
     commissionPercent: 8,
     /** Tiendas que puede registrar una misma persona. */
     maxPerOwner: 5,
+    maxCollaborators: 10,
+    /** Días que sirve la invitación a un colaborador. */
+    invitationDays: 7,
     /** Fallos de un aviso a la tienda antes de alertar al administrador. */
     maxNoticeFailures: 10,
   },
@@ -65,8 +68,7 @@ export const businessRules = {
     passwordAttempts: { maxAttempts: 5, windowMinutes: 15 },
     /** Minutos desde que entró en que puede cambiar su contraseña. */
     passwordChangeMinutes: 15,
-    /** Duración de la sesión según quién entra. */
-    sessionHours: { customer: 30 * 24, admin: 8 },
+    sessionHours: { standard: 30 * 24, admin: 8 },
   },
   payment: {
     attemptWindowMinutes: 10,

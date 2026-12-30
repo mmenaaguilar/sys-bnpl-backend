@@ -5,7 +5,11 @@ import type { App } from 'supertest/types.js';
 import { allowUserHeaders } from '../../../test/header.authenticator.js';
 import { AppModule } from '../../app.module.js';
 import { AllowRoles, Public } from './access.decorators.js';
-import type { AuthenticatedUser } from './authenticated-user.js';
+import {
+  type AuthenticatedUser,
+  hasRole,
+  type Role,
+} from './authenticated-user.js';
 import { CurrentUser } from './current-user.decorator.js';
 
 @Controller('probe')
@@ -59,6 +63,22 @@ describe('AuthGuard', () => {
     }));
 
   it('permite una ruta marcada como pública', () => get('public').expect(200));
+
+  it('cada rol incluye a los anteriores, pero no a la tienda', () => {
+    const can = (role: Role, required: Role, needsProfile = false) =>
+      hasRole({ id: 'x', role, needsProfile }, required);
+
+    expect(can('admin', 'owner')).toBe(true);
+    expect(can('owner', 'collaborator')).toBe(true);
+    expect(can('collaborator', 'customer')).toBe(true);
+    expect(can('collaborator', 'owner')).toBe(false);
+    expect(can('owner', 'admin')).toBe(false);
+    expect(can('admin', 'merchant')).toBe(false);
+    expect(can('merchant', 'customer')).toBe(false);
+    expect(can('newcomer', 'customer')).toBe(false);
+    expect(can('admin', 'admin', true)).toBe(true);
+    expect(can('admin', 'customer', true)).toBe(false);
+  });
 
   it('comprueba el rol', async () => {
     await get('admin', { 'x-user-id': 'customer-1' }).expect(403);

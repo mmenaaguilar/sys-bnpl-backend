@@ -8,6 +8,7 @@ export interface SessionRepository {
   delete(tokenHash: string): Promise<void>;
   /** Cierra las demás sesiones de una cuenta. */
   deleteOthers(accountId: string, keptTokenHash: string): Promise<void>;
+  deleteAll(accountId: string): Promise<void>;
   /** Borra las que vencieron hasta una fecha. */
   deleteExpired(until: Date): Promise<void>;
 }

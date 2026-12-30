@@ -4,6 +4,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from '../../../../app.module.js';
 import { CLOCK } from '../../../../infrastructure/contracts/clock.interface.js';
+import { AuthService } from '../../auth.service.js';
 import { LOGIN_CODE_SENDER } from '../../contracts/login-code-sender.interface.js';
 
 const EMAIL = 'nora@example.com';
@@ -164,6 +165,51 @@ describe('Rutas de auth', () => {
     now = new Date(now.getTime() + 8 * 3_600_000);
     await get('/credits/portfolio', admin.cookie).expect(401);
     await get('/auth/me', customer.cookie).expect(200);
+  });
+
+  it('el administrador compra cuando completa sus datos', async () => {
+    const { cookie } = await signIn('jefa@example.com');
+    await get('/credits', cookie).expect(403);
+    await post('/auth/profile', profile, cookie).expect(200);
+
+    await get('/credits', cookie).expect(200, []);
+    expect((await get('/auth/me', cookie)).body.role).toBe('admin');
+  });
+
+  it('una cuenta que ya existía pasa a administrar, y deja de hacerlo', async () => {
+    const { cookie } = await signIn();
+    await post('/auth/profile', profile, cookie).expect(200);
+    const auth = app.get(AuthService);
+
+    vi.stubEnv('ADMIN_EMAIL', EMAIL);
+    await auth.syncAdmin();
+    await get('/auth/me', cookie).expect(401);
+    const admin = await signIn();
+    await auth.syncAdmin();
+    const { body } = await get('/auth/me', admin.cookie).expect(200);
+    expect(body).toMatchObject({ role: 'admin', name: 'Nora Paz' });
+
+    vi.stubEnv('ADMIN_EMAIL', '');
+    await auth.syncAdmin();
+    await get('/auth/me', admin.cookie).expect(401);
+    const customer = await signIn();
+    await get('/credits/portfolio', customer.cookie).expect(403);
+    await get('/credits', customer.cookie).expect(200);
+  });
+
+  it('las tiendas cambian el rol, salvo el de un administrador', async () => {
+    const auth = app.get(AuthService);
+    const roleAfter = async (email: string) => {
+      const { cookie } = await signIn(email);
+      const { body } = await get('/auth/me', cookie);
+      await auth.changeRole(body.id, 'owner');
+      return (await auth.getAccount(body.id))?.role;
+    };
+
+    expect(await roleAfter('jefa@example.com')).toBe('admin');
+    const { cookie } = await signIn();
+    await post('/auth/profile', profile, cookie).expect(200);
+    expect(await roleAfter(EMAIL)).toBe('owner');
   });
 
   it('nadie puede elegir su rol', async () => {

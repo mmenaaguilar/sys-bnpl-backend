@@ -21,6 +21,7 @@ import { LoginCodePostgresRepository } from './adapters/postgres/login-code-post
 import { PasswordAttemptsPostgresRepository } from './adapters/postgres/password-attempts-postgres.repository.js';
 import { SessionPostgresRepository } from './adapters/postgres/session-postgres.repository.js';
 import { ResendLoginCodeSender } from './adapters/resend/resend-login-code.sender.js';
+import { AdminRoleStartup } from './adapters/startup/admin-role.startup.js';
 import { AuthService } from './auth.service.js';
 import { ACCOUNT_REPOSITORY } from './contracts/account-repository.interface.js';
 import { IDENTITY_PROVIDER } from './contracts/identity-provider.interface.js';
@@ -36,6 +37,7 @@ import { SESSION_REPOSITORY } from './contracts/session-repository.interface.js'
     AuthService,
     SessionAuthenticator,
     AuthJobs,
+    AdminRoleStartup,
     persisted(
       ACCOUNT_REPOSITORY,
       AccountMemoryRepository,
@@ -80,5 +82,6 @@ import { SESSION_REPOSITORY } from './contracts/session-repository.interface.js'
     },
     { provide: SECRET_HASHER, useClass: ScryptHasher },
   ],
+  exports: [AuthService],
 })
 export class AuthModule {}

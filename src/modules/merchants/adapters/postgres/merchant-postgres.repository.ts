@@ -4,6 +4,7 @@ import type { PostgresDatabase } from '../../../../infrastructure/adapters/postg
 import { optional } from '../../../../infrastructure/adapters/postgres/rows.js';
 import type { MerchantRepository } from '../../contracts/merchant-repository.interface.js';
 import type {
+  Company,
   MerchantData,
   MerchantStatus,
 } from '../../domain/merchant/merchant.model.js';
@@ -20,6 +21,10 @@ interface MerchantRow {
   readonly key_hint: string;
   readonly status: MerchantStatus;
   readonly created_at: Date;
+  readonly ruc: string | null;
+  readonly legal_name: string | null;
+  readonly address: string | null;
+  readonly phone: string | null;
 }
 
 export class MerchantPostgresRepository
@@ -48,8 +53,9 @@ export class MerchantPostgresRepository
     await this.database.query(
       `INSERT INTO merchants.merchants
          (id, owner_id, name, return_origins, webhook_url,
-          encrypted_webhook_secret, key_hash, key_hint, status, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+          encrypted_webhook_secret, key_hash, key_hint, status, created_at,
+          ruc, legal_name, address, phone)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
        ON CONFLICT (id) DO UPDATE SET
          name = excluded.name,
          return_origins = excluded.return_origins,
@@ -57,7 +63,11 @@ export class MerchantPostgresRepository
          encrypted_webhook_secret = excluded.encrypted_webhook_secret,
          key_hash = excluded.key_hash,
          key_hint = excluded.key_hint,
-         status = excluded.status`,
+         status = excluded.status,
+         ruc = excluded.ruc,
+         legal_name = excluded.legal_name,
+         address = excluded.address,
+         phone = excluded.phone`,
       [
         data.id,
         data.ownerId,
@@ -69,6 +79,10 @@ export class MerchantPostgresRepository
         data.keyHint,
         data.status,
         data.createdAt,
+        data.company?.ruc,
+        data.company?.legalName,
+        data.company?.address,
+        data.company?.phone,
       ],
     );
   }
@@ -83,6 +97,10 @@ export class MerchantPostgresRepository
 
   findByOwner(ownerId: string): Promise<Merchant[]> {
     return this.findWhere('owner_id = $1', ownerId);
+  }
+
+  findByRuc(ruc: string): Promise<Merchant[]> {
+    return this.findWhere('ruc = $1', ruc);
   }
 
   findAll(): Promise<Merchant[]> {
@@ -112,7 +130,18 @@ export class MerchantPostgresRepository
         keyHint: row.key_hint,
         status: row.status,
         createdAt: row.created_at,
+        company: toCompany(row),
       }),
     );
   }
+}
+
+function toCompany(row: MerchantRow): Company | undefined {
+  const { ruc, legal_name: legalName, address, phone } = row;
+  return ruc !== null &&
+    legalName !== null &&
+    address !== null &&
+    phone !== null
+    ? { ruc, legalName, address, phone }
+    : undefined;
 }

@@ -8,8 +8,7 @@ CREATE TABLE auth.accounts (
     name text,
     dni text,
     password_hash text,
-    CONSTRAINT accounts_check CHECK (((name IS NULL) = (dni IS NULL))),
-    CONSTRAINT accounts_role_check CHECK ((role = ANY (ARRAY['customer'::text, 'admin'::text])))
+    CONSTRAINT accounts_check CHECK (((name IS NULL) = (dni IS NULL)))
 );
 
 CREATE TABLE auth.identities (
@@ -29,6 +28,11 @@ CREATE TABLE auth.login_codes (
 CREATE TABLE auth.password_attempts (
     email text NOT NULL,
     dates timestamp with time zone[] NOT NULL
+);
+
+CREATE TABLE auth.roles (
+    name text NOT NULL,
+    description text NOT NULL
 );
 
 CREATE TABLE auth.sessions (
@@ -59,6 +63,9 @@ ALTER TABLE ONLY auth.login_codes
 ALTER TABLE ONLY auth.password_attempts
     ADD CONSTRAINT password_attempts_pkey PRIMARY KEY (email);
 
+ALTER TABLE ONLY auth.roles
+    ADD CONSTRAINT roles_pkey PRIMARY KEY (name);
+
 ALTER TABLE ONLY auth.sessions
     ADD CONSTRAINT sessions_pkey PRIMARY KEY (token_hash);
 
@@ -67,6 +74,9 @@ CREATE INDEX login_codes_expires_at_idx ON auth.login_codes USING btree (expires
 CREATE INDEX sessions_account_id_idx ON auth.sessions USING btree (account_id);
 
 CREATE INDEX sessions_expires_at_idx ON auth.sessions USING btree (expires_at);
+
+ALTER TABLE ONLY auth.accounts
+    ADD CONSTRAINT accounts_role_fkey FOREIGN KEY (role) REFERENCES auth.roles(name);
 
 ALTER TABLE ONLY auth.identities
     ADD CONSTRAINT identities_account_id_fkey FOREIGN KEY (account_id) REFERENCES auth.accounts(id);

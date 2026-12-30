@@ -10,15 +10,25 @@ import {
   UNIT_OF_WORK,
   type UnitOfWork,
 } from '../../infrastructure/contracts/unit-of-work.interface.js';
+import { AuthService } from '../auth/index.js';
 import {
   MERCHANT_REPOSITORY,
   type MerchantRepository,
 } from './contracts/merchant-repository.interface.js';
 import {
+  TEAM_REPOSITORY,
+  type TeamRepository,
+} from './contracts/team-repository.interface.js';
+import { dniOf } from './domain/merchant/company.js';
+import {
   MerchantNotFoundError,
+  RucAlreadyUsedError,
+  RucOwnerError,
   TooManyMerchantsError,
 } from './domain/merchant/merchant.errors.js';
 import type {
+  Company,
+  ManagedMerchant,
   MerchantKey,
   MerchantSettings,
   MerchantSummary,
@@ -43,7 +53,7 @@ const createSecret = (prefix: string) =>
   `${prefix}_${randomBytes(32).toString('base64url')}`;
 
 /**
- * Alta y ajustes de las tiendas. Para quien no es el dueño, una tienda se
+ * Alta y ajustes de las tiendas. Para quien no la maneja, una tienda se
  * comporta como si no existiera.
  */
 @Injectable()
@@ -53,11 +63,14 @@ export class MerchantAccountsService {
     private readonly merchants: MerchantRepository,
     @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
     @Inject(CLOCK) private readonly clock: Clock,
+    private readonly auth: AuthService,
+    @Inject(TEAM_REPOSITORY) private readonly team: TeamRepository,
   ) {}
 
+  /** Con su primera tienda, un cliente pasa a ser dueño. */
   async register(
     ownerId: string,
-    settings: MerchantSettings,
+    settings: MerchantSettings & { readonly company: Company },
   ): Promise<MerchantCredentials & { readonly merchant: MerchantSummary }> {
     const key = createSecret('bnpl');
     const webhookSecret = createSecret('whsec');
@@ -74,17 +87,45 @@ export class MerchantAccountsService {
     );
     await this.unitOfWork.run(async () => {
       const own = await this.merchants.findByOwner(ownerId);
-      if (own.length >= maxPerOwner) {
+      if (own.filter(({ isClosed }) => !isClosed).length >= maxPerOwner) {
         throw new TooManyMerchantsError(maxPerOwner);
       }
+      await this.assertOwnRuc(ownerId, merchant);
       await this.merchants.save(merchant);
+      await this.refreshRole(ownerId);
     });
     return { merchant: merchant.summary(), key, webhookSecret };
   }
 
-  async findOwn(ownerId: string): Promise<MerchantSummary[]> {
-    const merchants = await this.merchants.findByOwner(ownerId);
-    return merchants.map((merchant) => merchant.summary());
+  /** Las propias y después aquellas en las que colabora. */
+  async findManagedBy(accountId: string): Promise<ManagedMerchant[]> {
+    const own = await this.merchants.findByOwner(accountId);
+    const result: ManagedMerchant[] = own.map((merchant) => ({
+      ...merchant.summary(),
+      access: 'owner',
+    }));
+    for (const id of await this.team.findMerchantIds(accountId)) {
+      const merchant = await this.merchants.findById(id);
+      if (!merchant) continue;
+      result.push({ ...merchant.summary(), access: 'collaborator' });
+    }
+    return result;
+  }
+
+  /** Una tienda que maneja como dueño o como colaborador. */
+  async findManaged(accountId: string, id: string): Promise<Merchant> {
+    const merchant = await this.merchants.findById(id);
+    const canManage =
+      merchant?.belongsTo(accountId) ||
+      (await this.team.isCollaborator(id, accountId));
+    if (!merchant || !canManage) throw new MerchantNotFoundError();
+    return merchant;
+  }
+
+  async findOwned(ownerId: string, id: string): Promise<Merchant> {
+    const merchant = await this.merchants.findById(id);
+    if (!merchant?.belongsTo(ownerId)) throw new MerchantNotFoundError();
+    return merchant;
   }
 
   async findAll(): Promise<MerchantSummary[]> {
@@ -92,14 +133,40 @@ export class MerchantAccountsService {
     return merchants.map((merchant) => merchant.summary());
   }
 
+  /** También puede hacerlo un colaborador. */
   update(
-    ownerId: string,
+    accountId: string,
     id: string,
     settings: MerchantSettings,
   ): Promise<MerchantSummary> {
-    return this.changeOwn(ownerId, id, (merchant) =>
-      merchant.update(settings, this.policy()),
-    );
+    return this.change(id, async (merchant) => {
+      await this.findManaged(accountId, id);
+      merchant.update(settings, this.policy());
+    });
+  }
+
+  updateCompany(
+    ownerId: string,
+    id: string,
+    company: Company,
+  ): Promise<MerchantSummary> {
+    return this.changeOwn(ownerId, id, (merchant) => {
+      merchant.updateCompany(company);
+      return this.assertOwnRuc(ownerId, merchant);
+    });
+  }
+
+  /** La desvincula para siempre, sin borrar sus ventas. */
+  close(ownerId: string, id: string): Promise<MerchantSummary> {
+    return this.changeOwn(ownerId, id, (merchant) => merchant.close());
+  }
+
+  /** Ajusta el rol de una cuenta a las tiendas que tiene. */
+  async refreshRole(accountId: string): Promise<void> {
+    const own = await this.merchants.findByOwner(accountId);
+    const shared = await this.team.findMerchantIds(accountId);
+    const role = shared.length > 0 ? 'collaborator' : 'customer';
+    await this.auth.changeRole(accountId, own.length > 0 ? 'owner' : role);
   }
 
   /** La clave anterior deja de servir enseguida. */
@@ -127,7 +194,10 @@ export class MerchantAccountsService {
 
   /** La aprueba o la reactiva. Solo para el administrador. */
   activate(id: string): Promise<MerchantSummary> {
-    return this.change(id, (merchant) => merchant.activate());
+    return this.change(id, async (merchant) => {
+      await this.assertFreeRuc(merchant);
+      merchant.activate();
+    });
   }
 
   /** Solo para el administrador. */
@@ -138,25 +208,51 @@ export class MerchantAccountsService {
   private changeOwn(
     ownerId: string,
     id: string,
-    action: (merchant: Merchant) => void,
+    action: (merchant: Merchant) => void | Promise<void>,
   ): Promise<MerchantSummary> {
-    return this.change(id, (merchant) => {
+    return this.change(id, async (merchant) => {
       if (!merchant.belongsTo(ownerId)) throw new MerchantNotFoundError();
-      action(merchant);
+      await action(merchant);
     });
   }
 
   private change(
     id: string,
-    action: (merchant: Merchant) => void,
+    action: (merchant: Merchant) => void | Promise<void>,
   ): Promise<MerchantSummary> {
     return this.unitOfWork.run(async () => {
       const merchant = await this.merchants.findById(id);
       if (!merchant) throw new MerchantNotFoundError();
-      action(merchant);
+      await action(merchant);
       await this.merchants.save(merchant);
       return merchant.summary();
     });
+  }
+
+  /** Quien usa el RUC de una persona debe ser esa persona. */
+  private async assertOwnRuc(
+    ownerId: string,
+    merchant: Merchant,
+  ): Promise<void> {
+    const dni = dniOf(merchant.ruc ?? '');
+    if (dni && !(await this.auth.hasDni(ownerId, dni))) {
+      throw new RucOwnerError();
+    }
+    await this.assertFreeRuc(merchant);
+  }
+
+  /** Una tienda sin aprobar no reserva el RUC: podría ser de un impostor. */
+  private async assertFreeRuc(merchant: Merchant): Promise<void> {
+    if (!merchant.ruc) return;
+    const { ownerId } = merchant.toData();
+    const others = await this.merchants.findByRuc(merchant.ruc);
+    if (
+      others.some(
+        (other) => other.wasApproved && other.toData().ownerId !== ownerId,
+      )
+    ) {
+      throw new RucAlreadyUsedError();
+    }
   }
 
   private policy() {

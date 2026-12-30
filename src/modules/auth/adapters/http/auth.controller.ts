@@ -84,7 +84,7 @@ export class AuthController {
     return account;
   }
 
-  @AllowRoles('newcomer')
+  @AllowRoles('newcomer', 'admin')
   @Post('profile')
   @HttpCode(200)
   completeProfile(

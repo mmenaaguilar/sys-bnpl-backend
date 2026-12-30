@@ -1,5 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { addAccounts, company } from '../../../test/accounts.fixture.js';
 import { createCredits, pen } from '../../../test/credits.fixture.js';
 import { MerchantNotFoundError } from './domain/merchant/merchant.errors.js';
 import { NoticeNotFoundError } from './domain/notice/notice.errors.js';
@@ -32,6 +33,7 @@ describe('Actividad de una tienda', () => {
     origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     t = await createCredits();
     activity = t.app.get(MerchantActivityService);
+    await addAccounts(t.app, { rosa: '40000003', luis: '40000002' });
   });
 
   afterEach(async () => {
@@ -45,6 +47,8 @@ describe('Actividad de una tienda', () => {
       name: 'Café Rosa',
       returnOrigins: [origin],
       webhookUrl: `${origin}/avisos`,
+      company:
+        ownerId === 'rosa' ? company : { ...company, ruc: '20131312955' },
     });
     await accounts.activate(merchant.id);
     const service = t.app.get(MerchantsService);

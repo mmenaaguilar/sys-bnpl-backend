@@ -77,7 +77,8 @@ npm run test:db
 ## Acceso
 
 - **Clientes y administradores:** entran con un código de un solo uso que llega a su correo o, si la crearon, con su contraseña. También con Google, si está activo. Quien la olvida entra con un código y crea otra. La sesión va en una cookie `HttpOnly` y se puede anular al instante.
-- **Administrador:** solo el correo de `ADMIN_EMAIL`, si se configura antes de que entre por primera vez.
+- **Roles:** cada cuenta tiene uno: `customer`, `collaborator`, `owner` o `admin`. Cada uno incluye los permisos de los anteriores.
+- **Administrador:** solo el correo de `ADMIN_EMAIL`, aunque la cuenta ya exista. Se revisa al arrancar; si lo cambias, el anterior deja de administrar y ambos deben volver a entrar.
 - **Tiendas:** su servidor envía su clave en `x-merchant-key`.
 - **Clientes de prueba:** `ana@example.com`, `luis@example.com` y `rosa@example.com`, solo con `NODE_ENV=development`.
 
@@ -145,13 +146,19 @@ stripe listen --events checkout.session.completed,checkout.session.expired --for
 
 Una persona con cuenta registra hasta 5 tiendas. Cada una espera la aprobación del administrador antes de vender.
 
-- `GET` y `POST /business/merchants`: ver las propias y registrar una. Cuerpo: `{ "name": "...", "returnOrigins": ["https://tienda.pe"], "webhookUrl": "https://tienda.pe/avisos" }`. La respuesta incluye `key` y `webhookSecret`, que no se vuelven a mostrar.
+- `GET` y `POST /business/merchants`: ver las propias y registrar una. Cuerpo: `{ "name": "...", "returnOrigins": ["https://tienda.pe"], "webhookUrl": "https://tienda.pe/avisos", "company": { "ruc": "...", "legalName": "...", "address": "...", "phone": "..." } }`. Con la primera, un cliente pasa a ser `owner`. La respuesta incluye `key` y `webhookSecret`, que no se vuelven a mostrar.
 - `PUT /business/merchants/:id`: cambiar nombre y direcciones.
+- `PUT /business/merchants/:id/company`: cambiar los datos de la empresa. Aprobada, conserva el RUC y la razón social.
+- `POST /business/merchants/:id/close`: desvincularla para siempre. Sus ventas se conservan.
 - `POST /business/merchants/:id/key` y `.../webhook-secret`: crear otra clave; la anterior deja de servir.
 - `GET /business/merchants/:id/activity`: totales y los últimos 100 pedidos, con el estado de su aviso.
 - `POST /business/merchants/:id/notices/:noticeId/resend`: volver a enviar un aviso que no llegó.
 - `POST /business/merchants/:id/test-notice`: enviar un aviso de tipo `test` y ver cómo respondió la tienda.
+- `GET /business/merchants/:id/team`, `POST .../invitations` con `{ "email": "..." }`, `DELETE .../invitations/:invitationId` y `DELETE .../collaborators/:accountId`: colaboradores de la tienda, solo para el dueño. Un colaborador puede salir solo.
+- `GET /business/invitations/:id` y `POST .../accept`: ver y aceptar una invitación. Solo sirve con el correo invitado, durante 7 días.
 - `GET /admin/merchants`, `POST /admin/merchants/:id/activate` y `.../suspend`: solo el administrador.
+
+Un colaborador ve ventas y avisos, los reenvía o prueba, y cambia nombre y direcciones. No cambia las claves, los datos de la empresa ni los colaboradores, y no puede desvincular la tienda.
 
 De la clave solo se guarda su hash. La clave de firma se guarda cifrada con `ENCRYPTION_KEY` (32 bytes en hexadecimal), obligatoria con PostgreSQL. Si la pierdes, cada tienda debe crear otra clave de firma. Fuera de desarrollo solo se aceptan direcciones públicas con `https`.
 

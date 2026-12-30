@@ -7,5 +7,6 @@ export interface MerchantRepository {
   findById(id: string): Promise<Merchant | undefined>;
   findByKeyHash(keyHash: string): Promise<Merchant | undefined>;
   findByOwner(ownerId: string): Promise<Merchant[]>;
+  findByRuc(ruc: string): Promise<Merchant[]>;
   findAll(): Promise<Merchant[]>;
 }

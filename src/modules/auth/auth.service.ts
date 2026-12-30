@@ -7,6 +7,10 @@ import {
   type Clock,
 } from '../../infrastructure/contracts/clock.interface.js';
 import {
+  EVENT_BUS,
+  type EventBus,
+} from '../../infrastructure/contracts/event-bus.interface.js';
+import {
   UNIT_OF_WORK,
   type UnitOfWork,
 } from '../../infrastructure/contracts/unit-of-work.interface.js';
@@ -39,7 +43,12 @@ import {
   RecentSignInRequiredError,
   UnconfirmedIdentityError,
 } from './domain/account/account.errors.js';
+import {
+  ADMIN_REVOKED,
+  type AdminRevoked,
+} from './domain/account/account.events.js';
 import type {
+  AccountRole,
   AccountSummary,
   Profile,
 } from './domain/account/account.model.js';
@@ -81,6 +90,7 @@ export class AuthService {
     @Inject(LOGIN_CODE_SENDER) private readonly sender: LoginCodeSender,
     @Inject(SECRET_HASHER) private readonly hasher: SecretHasher,
     @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
+    @Inject(EVENT_BUS) private readonly events: EventBus,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
@@ -205,6 +215,48 @@ export class AuthService {
     });
   }
 
+  /**
+   * Administra solo la cuenta de `ADMIN_EMAIL`, aunque ya existiera. Quien
+   * cambia de permiso debe volver a entrar.
+   */
+  syncAdmin(): Promise<void> {
+    const { adminEmail } = environment;
+    return this.unitOfWork.run(async () => {
+      for (const account of await this.accounts.findByRole('admin')) {
+        if (account.toData().email === adminEmail) continue;
+        await this.replaceRole(account, 'customer');
+        const event: AdminRevoked = {
+          name: ADMIN_REVOKED,
+          occurredAt: this.clock.now(),
+          accountId: account.id,
+        };
+        await this.events.publish(event);
+      }
+      const admin = adminEmail && (await this.accounts.findByEmail(adminEmail));
+      if (admin && admin.role !== 'admin') {
+        await this.replaceRole(admin, 'admin');
+      }
+    });
+  }
+
+  /** Cambia el rol según sus tiendas. Un administrador lo sigue siendo. */
+  async changeRole(
+    id: string,
+    role: Exclude<AccountRole, 'admin'>,
+  ): Promise<void> {
+    await this.unitOfWork.run(async () => {
+      const account = await this.findAccount(id);
+      if (account.role === 'admin' || account.role === role) return;
+      account.changeRole(role);
+      await this.accounts.save(account);
+    });
+  }
+
+  /** Comprueba un DNI sin revelarlo. */
+  async hasDni(id: string, dni: string): Promise<boolean> {
+    return (await this.findAccount(id)).toData().profile?.dni === dni;
+  }
+
   async signOut(token: string): Promise<void> {
     await this.sessions.delete(hashToken(token));
   }
@@ -219,6 +271,15 @@ export class AuthService {
     await this.attempts.deleteUnusedSince(
       before(passwordAttempts.windowMinutes),
     );
+  }
+
+  private async replaceRole(
+    account: Account,
+    role: AccountRole,
+  ): Promise<void> {
+    account.changeRole(role);
+    await this.accounts.save(account);
+    await this.sessions.deleteAll(account.id);
   }
 
   private async findAccount(id: string): Promise<Account> {
@@ -261,7 +322,8 @@ export class AuthService {
 
   private async openSession(account: Account): Promise<SignIn> {
     const token = randomBytes(32).toString('base64url');
-    const hours = sessionHours[account.toData().role];
+    const hours =
+      account.role === 'admin' ? sessionHours.admin : sessionHours.standard;
     const openedAt = this.clock.now();
     const expiresAt = new Date(openedAt.getTime() + hours * 3_600_000);
     await this.sessions.add({
