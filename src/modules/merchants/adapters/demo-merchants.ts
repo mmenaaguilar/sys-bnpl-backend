@@ -1,4 +1,5 @@
-import type { MerchantCredentials } from './merchant-memory.repository.js';
+import type { MerchantData } from '../domain/merchant/merchant.model.js';
+import { describeKey } from '../merchant-accounts.service.js';
 
 interface DemoMerchant {
   readonly id: string;
@@ -24,7 +25,7 @@ const DEMO_MERCHANTS: readonly DemoMerchant[] = [
 ];
 
 /** Tiendas de prueba. Cada una existe solo si sus dos claves están en el entorno. */
-export function readDemoMerchants(): MerchantCredentials[] {
+export function readDemoMerchants(): MerchantData[] {
   return DEMO_MERCHANTS.flatMap(({ id, name, prefix, defaultUrl }) => {
     const key = process.env[`${prefix}_KEY`];
     const webhookSecret = process.env[`${prefix}_WEBHOOK_SECRET`];
@@ -32,14 +33,14 @@ export function readDemoMerchants(): MerchantCredentials[] {
     const { origin } = new URL(process.env[`${prefix}_URL`] || defaultUrl);
     return [
       {
-        key,
-        merchant: {
-          id,
-          name,
-          returnOrigins: [origin],
-          webhookUrl: `${origin}/webhooks/sys-bnpl`,
-          webhookSecret,
-        },
+        ...describeKey(key),
+        id,
+        name,
+        returnOrigins: [origin],
+        webhookUrl: `${origin}/webhooks/sys-bnpl`,
+        webhookSecret,
+        status: 'active',
+        createdAt: new Date(0),
       },
     ];
   });

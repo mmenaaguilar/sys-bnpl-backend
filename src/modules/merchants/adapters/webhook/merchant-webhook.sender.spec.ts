@@ -6,7 +6,7 @@ import {
   MerchantWebhookSender,
   SIGNATURE_HEADER,
 } from './merchant-webhook.sender.js';
-import type { Merchant } from '../../domain/merchant/merchant.model.js';
+import type { MerchantData } from '../../domain/merchant/merchant.model.js';
 import type { NoticeData } from '../../domain/notice/notice.model.js';
 
 const now = new Date('2026-01-10T12:00:00Z');
@@ -23,7 +23,7 @@ const notice: NoticeData = {
 
 describe('MerchantWebhookSender', () => {
   let server: Server;
-  let merchant: Merchant;
+  let merchant: MerchantData;
   let status: number;
   let received: { body: string; signature: unknown }[];
 
@@ -49,6 +49,10 @@ describe('MerchantWebhookSender', () => {
       returnOrigins: [],
       webhookUrl: `http://127.0.0.1:${port}/webhook`,
       webhookSecret: 'secret',
+      keyHash: 'hash',
+      keyHint: 'abcd',
+      status: 'active',
+      createdAt: now,
     };
   });
 
@@ -57,7 +61,18 @@ describe('MerchantWebhookSender', () => {
     server.close();
   });
 
-  const send = () => new MerchantWebhookSender().send(merchant, notice, now);
+  const send = (allowsLocal = true) =>
+    new MerchantWebhookSender({ allowsLocal }).send(merchant, notice, now);
+
+  it('fuera de desarrollo no llega a un servidor de la red interna', async () => {
+    const { port } = new URL(merchant.webhookUrl);
+    for (const host of ['localhost', '127.0.0.1', '[::1]']) {
+      const webhookUrl = `http://${host}:${port}/webhook`;
+      merchant = { ...merchant, webhookUrl };
+      expect(await send(false)).toBe(false);
+    }
+    expect(received).toEqual([]);
+  });
 
   it('envía el aviso con una firma que la tienda puede comprobar', async () => {
     expect(await send()).toBe(true);

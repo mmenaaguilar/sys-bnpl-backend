@@ -1,5 +1,29 @@
 CREATE SCHEMA merchants;
 
+CREATE TABLE merchants.merchants (
+    sequence bigint NOT NULL,
+    id text NOT NULL,
+    owner_id text,
+    name text NOT NULL,
+    return_origins text[] NOT NULL,
+    webhook_url text NOT NULL,
+    encrypted_webhook_secret text NOT NULL,
+    key_hash text NOT NULL,
+    key_hint text NOT NULL,
+    status text NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    CONSTRAINT merchants_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'active'::text, 'suspended'::text])))
+);
+
+ALTER TABLE merchants.merchants ALTER COLUMN sequence ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME merchants.merchants_sequence_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
 CREATE TABLE merchants.notices (
     sequence bigint NOT NULL,
     id text NOT NULL,
@@ -74,6 +98,12 @@ ALTER TABLE merchants.settlements ALTER COLUMN sequence ADD GENERATED ALWAYS AS 
     CACHE 1
 );
 
+ALTER TABLE ONLY merchants.merchants
+    ADD CONSTRAINT merchants_key_hash_key UNIQUE (key_hash);
+
+ALTER TABLE ONLY merchants.merchants
+    ADD CONSTRAINT merchants_pkey PRIMARY KEY (id);
+
 ALTER TABLE ONLY merchants.notices
     ADD CONSTRAINT notices_pkey PRIMARY KEY (id);
 
@@ -89,7 +119,13 @@ ALTER TABLE ONLY merchants.settlements
 ALTER TABLE ONLY merchants.settlements
     ADD CONSTRAINT settlements_pkey PRIMARY KEY (id);
 
+CREATE INDEX merchants_owner_id_sequence_idx ON merchants.merchants USING btree (owner_id, sequence);
+
+CREATE INDEX notices_order_id_idx ON merchants.notices USING btree (order_id);
+
 CREATE INDEX notices_to_send ON merchants.notices USING btree (next_attempt_at) WHERE (delivered_at IS NULL);
+
+CREATE INDEX orders_merchant_id_sequence_idx ON merchants.orders USING btree (merchant_id, sequence);
 
 CREATE INDEX settlements_merchant_id_sequence_idx ON merchants.settlements USING btree (merchant_id, sequence);
 

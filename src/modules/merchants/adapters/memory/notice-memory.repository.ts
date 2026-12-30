@@ -26,6 +26,12 @@ export class NoticeMemoryRepository implements NoticeRepository {
     return data && Notice.restore(data);
   }
 
+  async findByOrders(orderIds: readonly string[]): Promise<Notice[]> {
+    return [...this.notices.values()]
+      .filter(({ orderId }) => orderIds.includes(orderId))
+      .map((data) => Notice.restore(data));
+  }
+
   async findDue(now: Date, maxFailures: number, page: Page): Promise<string[]> {
     const due = [...this.notices.values()].filter((data) =>
       Notice.restore(data).isDue(now, maxFailures),

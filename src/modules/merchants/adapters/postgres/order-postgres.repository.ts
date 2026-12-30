@@ -5,6 +5,7 @@ import { Order } from '../../domain/order/order.js';
 import type {
   OrderStatus,
   Settlement,
+  SettlementTotals,
 } from '../../domain/order/order.model.js';
 
 interface OrderRow {
@@ -80,6 +81,38 @@ export class OrderPostgresRepository implements OrderRepository {
       [merchantId, merchantOrderId],
     );
     return row && toOrder(row);
+  }
+
+  async findRecent(merchantId: string, limit: number): Promise<Order[]> {
+    const rows = await this.database.query<OrderRow>(
+      `SELECT * FROM merchants.orders
+       WHERE merchant_id = $1 ORDER BY sequence DESC LIMIT $2`,
+      [merchantId, limit],
+    );
+    return rows.map(toOrder);
+  }
+
+  async sumSettlements(merchantId: string): Promise<SettlementTotals> {
+    const [row] = await this.database.query<Record<string, number>>(
+      `SELECT
+         coalesce(sum(amount_cents) FILTER (WHERE type = 'payment'), 0)::bigint
+           AS sales,
+         coalesce(sum(amount_cents) FILTER (WHERE type = 'return'), 0)::bigint
+           AS returns,
+         coalesce(sum(CASE type WHEN 'payment' THEN commission_cents
+           ELSE -commission_cents END), 0)::bigint AS commission,
+         coalesce(sum(CASE type WHEN 'payment' THEN net_cents
+           ELSE -net_cents END), 0)::bigint AS net
+       FROM merchants.settlements WHERE merchant_id = $1 AND currency = 'PEN'`,
+      [merchantId],
+    );
+    const total = (name: string) => toMoney(row?.[name] ?? 0, 'PEN');
+    return {
+      sales: total('sales'),
+      returns: total('returns'),
+      commission: total('commission'),
+      net: total('net'),
+    };
   }
 
   async addSettlement(settlement: Settlement): Promise<void> {

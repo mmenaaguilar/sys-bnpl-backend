@@ -32,6 +32,16 @@ export interface OrderSummary {
   readonly returnUrl: string;
 }
 
+/** Suma de las liquidaciones de una tienda. */
+export interface SettlementTotals {
+  readonly sales: Money;
+  readonly returns: Money;
+  /** Comisión cobrada, sin la de las ventas devueltas. */
+  readonly commission: Money;
+  /** Lo que la tienda recibió, menos lo que devolvió. */
+  readonly net: Money;
+}
+
 export interface Settlement {
   readonly id: string;
   readonly merchantId: string;

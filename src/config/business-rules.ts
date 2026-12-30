@@ -46,6 +46,8 @@ export const businessRules = {
   },
   merchant: {
     commissionPercent: 8,
+    /** Tiendas que puede registrar una misma persona. */
+    maxPerOwner: 5,
     /** Fallos de un aviso a la tienda antes de alertar al administrador. */
     maxNoticeFailures: 10,
   },

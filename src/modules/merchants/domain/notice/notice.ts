@@ -41,6 +41,13 @@ export class Notice {
     this.data = { ...this.data, deliveredAt: now };
   }
 
+  /** Vuelve a empezar los intentos. Devuelve `false` si ya se entregó. */
+  restart(now: Date): boolean {
+    if (this.data.deliveredAt) return false;
+    this.data = { ...this.data, failures: 0, nextAttemptAt: now };
+    return true;
+  }
+
   /** Espera 1, 2, 4... minutos antes del próximo intento, hasta una hora. */
   markFailed(now: Date): void {
     const { failures } = this.data;

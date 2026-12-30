@@ -2,7 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { pageOf } from '../../../../infrastructure/adapters/memory.page.js';
 import { MemoryUnitOfWork } from '../../../../infrastructure/adapters/memory.unit-of-work.js';
 import type { Page } from '../../../../kernel/batches.js';
-import type { CreditRepository } from '../../contracts/credit-repository.interface.js';
+import { Money } from '../../../../kernel/money/money.js';
+import type {
+  ActiveCreditTotals,
+  CreditRepository,
+} from '../../contracts/credit-repository.interface.js';
 import type { CreditData } from '../../domain/credit/credit.model.js';
 import { Credit } from '../../domain/credit/credit.js';
 
@@ -34,8 +38,19 @@ export class CreditMemoryRepository implements CreditRepository {
     return this.filter((credit) => credit.customerId === customerId);
   }
 
-  async findActive(): Promise<Credit[]> {
-    return this.filter(({ status }) => ['active', 'overdue'].includes(status));
+  async sumActive(): Promise<ActiveCreditTotals> {
+    const credits = this.filter(({ status }) =>
+      ['active', 'overdue'].includes(status),
+    );
+    const sum = (select: (credit: Credit) => Money) =>
+      Money.sum(credits.map(select), 'PEN');
+    return {
+      activeCredits: credits.length,
+      overdueCredits: credits.filter(({ status }) => status === 'overdue')
+        .length,
+      outstanding: sum((credit) => credit.outstandingBalance()),
+      overdue: sum((credit) => credit.overdueBalance()),
+    };
   }
 
   async findNotStarted(createdUntil: Date, page: Page): Promise<string[]> {

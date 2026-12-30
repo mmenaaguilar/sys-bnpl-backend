@@ -1,3 +1,4 @@
+import { describeKey } from '../merchant-accounts.service.js';
 import { readDemoMerchants } from './demo-merchants.js';
 
 describe('readDemoMerchants', () => {
@@ -27,20 +28,16 @@ describe('readDemoMerchants', () => {
 
     expect(readDemoMerchants()).toMatchObject([
       {
-        key: 'key-1',
-        merchant: {
-          id: 'demo-store',
-          returnOrigins: ['http://localhost:4300'],
-          webhookSecret: 'secret-1',
-        },
+        ...describeKey('key-1'),
+        id: 'demo-store',
+        returnOrigins: ['http://localhost:4300'],
+        webhookSecret: 'secret-1',
       },
       {
-        key: 'key-2',
-        merchant: {
-          id: 'demo-store-2',
-          returnOrigins: ['http://localhost:4301'],
-          webhookSecret: 'secret-2',
-        },
+        ...describeKey('key-2'),
+        id: 'demo-store-2',
+        returnOrigins: ['http://localhost:4301'],
+        webhookSecret: 'secret-2',
       },
     ]);
   });
