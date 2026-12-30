@@ -90,6 +90,7 @@ describe('Actividad de una tienda', () => {
     const { id } = await openStore();
 
     expect(await activity.get('rosa', id)).toEqual({
+      commissionPercent: 8,
       orders: [],
       totals: {
         sales: pen(0),

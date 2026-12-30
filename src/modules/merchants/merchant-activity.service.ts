@@ -42,7 +42,7 @@ import type {
   NoticeSummary,
 } from './merchant-activity.model.js';
 
-const { maxNoticeFailures } = businessRules.merchant;
+const { commissionPercent, maxNoticeFailures } = businessRules.merchant;
 const RECENT_ORDERS = 100;
 
 /**
@@ -71,6 +71,7 @@ export class MerchantActivityService {
       ),
     );
     return {
+      commissionPercent,
       totals: await this.orders.sumSettlements(merchantId),
       orders: orders.map((order) => {
         const { id, merchantOrderId, description, status, createdAt, amount } =
