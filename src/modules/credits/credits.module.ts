@@ -7,6 +7,7 @@ import { RiskModule } from '../risk/index.js';
 import { CreditsListener } from './adapters/events/credits.listener.js';
 import { CreditsController } from './adapters/http/credits.controller.js';
 import { CreditsJobs } from './adapters/jobs/credits.jobs.js';
+import { OverdueJobs } from './adapters/jobs/overdue.jobs.js';
 import { CreditMemoryRepository } from './adapters/memory/credit-memory.repository.js';
 import { CreditPostgresRepository } from './adapters/postgres/credit-postgres.repository.js';
 import { CREDIT_REPOSITORY } from './contracts/credit-repository.interface.js';
@@ -37,6 +38,7 @@ import { StartInstallmentPayment } from './use-cases/start-installment-payment/s
     GetPortfolio,
     CreditsListener,
     CreditsJobs,
+    OverdueJobs,
     persisted(
       CREDIT_REPOSITORY,
       CreditMemoryRepository,

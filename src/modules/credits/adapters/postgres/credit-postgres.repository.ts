@@ -4,6 +4,7 @@ import {
   optionalDate,
   toMoney,
 } from '../../../../infrastructure/adapters/postgres/rows.js';
+import type { Page } from '../../../../kernel/batches.js';
 import type { CreditRepository } from '../../contracts/credit-repository.interface.js';
 import type {
   CreditStatus,
@@ -11,6 +12,7 @@ import type {
   ReminderKind,
 } from '../../domain/credit/credit.model.js';
 import { Credit } from '../../domain/credit/credit.js';
+import { endOfDayAfter } from '../../domain/credit/peru-calendar.js';
 
 interface CreditRow {
   readonly id: string;
@@ -116,14 +118,63 @@ export class CreditPostgresRepository implements CreditRepository {
     return this.findWhere('customer_id = $1', customerId);
   }
 
-  findOpen(): Promise<Credit[]> {
-    return this.findWhere(
-      `status IN ('pending', 'active', 'overdue', 'written-off')`,
+  findActive(): Promise<Credit[]> {
+    return this.findWhere(`status IN ('active', 'overdue')`);
+  }
+
+  findNotStarted(createdUntil: Date, page: Page): Promise<string[]> {
+    return this.findIds(
+      `SELECT id FROM credits.credits
+       WHERE status = 'pending' AND created_at <= $3`,
+      page,
+      createdUntil,
     );
   }
 
-  findClosedSince(date: Date): Promise<Credit[]> {
-    return this.findWhere('closed_at >= $1', date);
+  findNewlyOverdue(now: Date, page: Page): Promise<string[]> {
+    return this.findIds(
+      `SELECT DISTINCT credit.id
+       FROM credits.installments item
+       JOIN credits.credits credit ON credit.id = item.credit_id
+       WHERE item.status IN ('pending', 'overdue') AND item.due_at < $3
+         AND credit.status IN ('active', 'overdue')
+         AND (item.status = 'pending' OR item.due_at
+              + credit.write_off_after_days * interval '24 hours' <= $4)`,
+      page,
+      now,
+      endOfDayAfter(now, 0),
+    );
+  }
+
+  findToRemind(now: Date, daysBefore: number, page: Page): Promise<string[]> {
+    return this.findIds(
+      `SELECT DISTINCT credit.id
+       FROM credits.installments item
+       JOIN credits.credits credit ON credit.id = item.credit_id
+       WHERE item.status IN ('pending', 'overdue') AND item.due_at <= $5
+         AND credit.status IN ('active', 'overdue')
+         AND CASE WHEN item.due_at <= $3 THEN 'overdue'
+                  WHEN item.due_at <= $4 THEN 'due-today'
+                  ELSE 'upcoming' END <> ALL (item.reminders)`,
+      page,
+      endOfDayAfter(now, -1),
+      endOfDayAfter(now, 0),
+      endOfDayAfter(now, daysBefore),
+    );
+  }
+
+  /** En `source`, los dos primeros valores son los de la página. */
+  private async findIds(
+    source: string,
+    { after, limit }: Page,
+    ...values: readonly Date[]
+  ): Promise<string[]> {
+    const rows = await this.database.query<{ id: string }>(
+      `SELECT id FROM (${source}) AS found
+       WHERE id > $1 ORDER BY id LIMIT $2`,
+      [after, limit, ...values],
+    );
+    return rows.map(({ id }) => id);
   }
 
   private async findWhere(

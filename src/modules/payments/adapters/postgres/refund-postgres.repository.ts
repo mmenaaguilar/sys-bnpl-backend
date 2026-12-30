@@ -3,6 +3,7 @@ import {
   optional,
   toMoney,
 } from '../../../../infrastructure/adapters/postgres/rows.js';
+import type { Page } from '../../../../kernel/batches.js';
 import type { RefundRepository } from '../../contracts/refund-repository.interface.js';
 import type {
   RefundKind,
@@ -27,6 +28,7 @@ interface RefundRow {
   readonly failures: number;
   readonly refund_code: string | null;
   readonly failure_reason: string | null;
+  readonly applied_at: Date | null;
 }
 
 export class RefundPostgresRepository implements RefundRepository {
@@ -38,13 +40,15 @@ export class RefundPostgresRepository implements RefundRepository {
       `INSERT INTO payments.refunds
          (id, reference, attempt_id, method, charge_code, charge_cents,
           charge_currency, amount_cents, amount_currency, kind, reason,
-          requested_at, status, failures, refund_code, failure_reason)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+          requested_at, status, failures, refund_code, failure_reason,
+          applied_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
        ON CONFLICT (id) DO UPDATE SET
          status = excluded.status,
          failures = excluded.failures,
          refund_code = excluded.refund_code,
-         failure_reason = excluded.failure_reason`,
+         failure_reason = excluded.failure_reason,
+         applied_at = excluded.applied_at`,
       [
         data.id,
         data.reference,
@@ -62,6 +66,7 @@ export class RefundPostgresRepository implements RefundRepository {
         data.failures,
         data.refundCode,
         data.failureReason,
+        data.appliedAt,
       ],
     );
   }
@@ -74,8 +79,26 @@ export class RefundPostgresRepository implements RefundRepository {
     return this.findWhere('reference = $1', reference);
   }
 
-  findUnfinished(): Promise<Refund[]> {
-    return this.findWhere(`status <> 'completed'`);
+  async findToSend(maxFailures: number, page: Page): Promise<string[]> {
+    const rows = await this.database.query<{ id: string }>(
+      `SELECT id FROM payments.refunds
+       WHERE status <> 'completed'
+         AND NOT (status = 'failed' AND failures >= $1) AND id > $2
+       ORDER BY id LIMIT $3`,
+      [maxFailures, page.after, page.limit],
+    );
+    return rows.map(({ id }) => id);
+  }
+
+  async findToApply(page: Page): Promise<string[]> {
+    const rows = await this.database.query<{ id: string }>(
+      `SELECT id FROM payments.refunds
+       WHERE status = 'completed' AND kind = 'return' AND applied_at IS NULL
+         AND id > $1
+       ORDER BY id LIMIT $2`,
+      [page.after, page.limit],
+    );
+    return rows.map(({ id }) => id);
   }
 
   private async findWhere(
@@ -102,6 +125,7 @@ export class RefundPostgresRepository implements RefundRepository {
         failures: row.failures,
         refundCode: optional(row.refund_code),
         failureReason: optional(row.failure_reason),
+        appliedAt: optional(row.applied_at),
       }),
     );
   }

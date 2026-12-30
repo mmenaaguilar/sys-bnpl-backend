@@ -1,5 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
-import { businessRules } from '../../../../config/business-rules.js';
+import { Inject, Injectable } from '@nestjs/common';
 import {
   CLOCK,
   type Clock,
@@ -15,8 +14,8 @@ import {
 } from '../../../accounting/index.js';
 import { MerchantsService } from '../../../merchants/index.js';
 import {
-  type PaymentConfirmed,
-  GetPaymentHistory,
+  type ConfirmedPayment,
+  DeliverResults,
   RequestRefund,
 } from '../../../payments/index.js';
 import { RiskService } from '../../../risk/index.js';
@@ -27,7 +26,6 @@ import {
 import { CreditNotFoundError } from '../../domain/credit/credit.errors.js';
 import {
   type Credit,
-  installmentReference,
   parseInstallmentReference,
 } from '../../domain/credit/credit.js';
 import type { InstallmentPayment } from '../../domain/credit/credit.model.js';
@@ -35,87 +33,59 @@ import type { InstallmentPayment } from '../../domain/credit/credit.model.js';
 /** Aplica a su crédito un cobro confirmado por `payments`. */
 @Injectable()
 export class ApplyInstallmentPayment {
-  private readonly logger = new Logger(ApplyInstallmentPayment.name);
-
   constructor(
     @Inject(CREDIT_REPOSITORY) private readonly credits: CreditRepository,
     private readonly merchants: MerchantsService,
     private readonly risk: RiskService,
     private readonly accounting: AccountingService,
-    private readonly history: GetPaymentHistory,
+    private readonly results: DeliverResults,
     private readonly requestRefund: RequestRefund,
     @Inject(UNIT_OF_WORK) private readonly unitOfWork: UnitOfWork,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
   /** Todo o nada. Repetirlo no cambia nada. */
-  async execute({
-    reference,
-    amount,
-  }: Pick<PaymentConfirmed, 'reference' | 'amount'>): Promise<void> {
+  async execute({ reference, amount }: ConfirmedPayment): Promise<void> {
     const target = parseInstallmentReference(reference);
     if (!target) return;
     await this.unitOfWork.run(async () => {
       const credit = await this.credits.findById(target.creditId);
       if (!credit) throw new CreditNotFoundError();
-      if (credit.isInstallmentPaid(target.number)) return;
-      if (credit.isClosed()) return this.refundLatePayment(reference, amount);
-
-      const payment = credit.payInstallment(
-        target.number,
-        amount,
-        this.clock.now(),
-      );
-      await this.credits.save(credit);
-      if (payment.activated)
-        await this.merchants.settleMerchant(credit.orderId);
-      await this.risk.releaseLimit(
-        credit.customerId,
-        credit.id,
-        payment.principal,
-      );
-      if (credit.isPaidWithoutLateFees()) {
-        await this.risk.completePurchase(
-          credit.customerId,
-          credit.id,
-          credit.total,
-        );
+      if (!credit.isInstallmentPaid(target.number)) {
+        if (credit.isClosed()) await this.refundLatePayment(reference, amount);
+        else await this.pay(credit, target.number, { reference, amount });
       }
-      await this.recordPayment(reference, amount, payment);
-      await this.unblockIfUpToDate(credit.customerId);
+      await this.results.markPaymentApplied(reference);
     });
   }
 
   /** Aplica los cobros confirmados cuyo evento no se procesó. */
   async recoverMissed(): Promise<void> {
-    const since = new Date(
-      this.clock.now().getTime() -
-        businessRules.credit.latePaymentSearchDays * 86_400_000,
-    );
-    const credits = [
-      ...(await this.credits.findOpen()),
-      ...(await this.credits.findClosedSince(since)),
-    ];
-    for (const credit of credits) {
-      try {
-        await this.recoverCredit(credit);
-      } catch (error) {
-        this.logger.error(
-          `No se pudieron revisar los cobros del crédito ${credit.id}`,
-          error,
-        );
-      }
-    }
+    await this.results.eachPayment((payment) => this.execute(payment));
   }
 
-  private async recoverCredit(credit: Credit): Promise<void> {
-    for (const number of credit.unpaidNumbers) {
-      const reference = installmentReference(credit.id, number);
-      const payment = await this.history.execute(reference, credit.customerId);
-      if (payment?.status === 'paid') {
-        await this.execute({ reference, amount: payment.amount });
-      }
+  private async pay(
+    credit: Credit,
+    number: number,
+    { reference, amount }: ConfirmedPayment,
+  ): Promise<void> {
+    const payment = credit.payInstallment(number, amount, this.clock.now());
+    await this.credits.save(credit);
+    if (payment.activated) await this.merchants.settleMerchant(credit.orderId);
+    await this.risk.releaseLimit(
+      credit.customerId,
+      credit.id,
+      payment.principal,
+    );
+    if (credit.isPaidWithoutLateFees()) {
+      await this.risk.completePurchase(
+        credit.customerId,
+        credit.id,
+        credit.total,
+      );
     }
+    await this.recordPayment(reference, amount, payment);
+    await this.unblockIfUpToDate(credit.customerId);
   }
 
   private async refundLatePayment(

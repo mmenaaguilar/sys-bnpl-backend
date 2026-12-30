@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { pageOf } from '../../../../infrastructure/adapters/memory.page.js';
 import { MemoryUnitOfWork } from '../../../../infrastructure/adapters/memory.unit-of-work.js';
+import type { Page } from '../../../../kernel/batches.js';
 import type { PaymentRepository } from '../../contracts/payment-repository.interface.js';
 import type { PaymentData } from '../../domain/payment/payment.model.js';
 import { Payment } from '../../domain/payment/payment.js';
@@ -32,9 +34,31 @@ export class PaymentMemoryRepository implements PaymentRepository {
     return data && Payment.restore(data);
   }
 
-  async findWithOpenAttempt(): Promise<Payment[]> {
-    return [...this.payments.values()]
-      .map((data) => Payment.restore(data))
-      .filter(({ openAttempt }) => openAttempt);
+  async findToVerify(now: Date, page: Page): Promise<string[]> {
+    return this.pageWhere((data) => {
+      const attempt = Payment.restore(data).openAttempt;
+      return (
+        attempt !== undefined &&
+        (attempt.status === 'uncertain' || now >= attempt.expiresAt)
+      );
+    }, page);
+  }
+
+  async findToApply(page: Page): Promise<string[]> {
+    return this.pageWhere(
+      ({ paidBy, appliedAt }) => Boolean(paidBy) && !appliedAt,
+      page,
+    );
+  }
+
+  private pageWhere(
+    matches: (payment: PaymentData) => boolean,
+    page: Page,
+  ): string[] {
+    const found = [...this.payments.values()].filter(matches);
+    return pageOf(
+      found.map(({ reference }) => reference),
+      page,
+    );
   }
 }

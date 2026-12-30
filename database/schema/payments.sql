@@ -30,6 +30,7 @@ CREATE TABLE payments.payments (
     currency text NOT NULL,
     return_url text NOT NULL,
     paid_by text,
+    applied_at timestamp with time zone,
     CONSTRAINT payments_amount_cents_check CHECK ((amount_cents > 0))
 );
 
@@ -60,6 +61,7 @@ CREATE TABLE payments.refunds (
     failures integer NOT NULL,
     refund_code text,
     failure_reason text,
+    applied_at timestamp with time zone,
     CONSTRAINT refunds_kind_check CHECK ((kind = ANY (ARRAY['return'::text, 'unapplied-charge'::text]))),
     CONSTRAINT refunds_status_check CHECK ((status = ANY (ARRAY['requested'::text, 'processing'::text, 'completed'::text, 'failed'::text])))
 );
@@ -110,9 +112,13 @@ ALTER TABLE ONLY payments.webhooks
 
 CREATE UNIQUE INDEX one_open_attempt ON payments.attempts USING btree (reference) WHERE (status = ANY (ARRAY['created'::text, 'processing'::text, 'uncertain'::text]));
 
+CREATE INDEX payments_to_apply ON payments.payments USING btree (reference) WHERE ((paid_by IS NOT NULL) AND (applied_at IS NULL));
+
 CREATE INDEX refunds_reference_idx ON payments.refunds USING btree (reference);
 
-CREATE INDEX refunds_sequence_idx ON payments.refunds USING btree (sequence) WHERE (status <> 'completed'::text);
+CREATE INDEX refunds_to_apply ON payments.refunds USING btree (id) WHERE ((status = 'completed'::text) AND (kind = 'return'::text) AND (applied_at IS NULL));
+
+CREATE INDEX refunds_to_send ON payments.refunds USING btree (id) WHERE (status <> 'completed'::text);
 
 CREATE INDEX webhooks_attempt_id_idx ON payments.webhooks USING btree (attempt_id);
 

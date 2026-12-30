@@ -30,6 +30,8 @@ export interface RefundData extends NewRefund {
   readonly failures: number;
   readonly refundCode?: string;
   readonly failureReason?: string;
+  /** Cuándo lo registró quien pidió el reembolso. */
+  readonly appliedAt?: Date;
 }
 
 /** Respuesta de la pasarela a un reembolso. */

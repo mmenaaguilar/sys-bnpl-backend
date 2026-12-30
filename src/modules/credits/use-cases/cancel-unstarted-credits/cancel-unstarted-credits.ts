@@ -8,6 +8,7 @@ import {
   UNIT_OF_WORK,
   type UnitOfWork,
 } from '../../../../infrastructure/contracts/unit-of-work.interface.js';
+import { processInBatches } from '../../../../kernel/batches.js';
 import { MerchantsService } from '../../../merchants/index.js';
 import { GetPaymentHistory } from '../../../payments/index.js';
 import { RiskService } from '../../../risk/index.js';
@@ -16,6 +17,8 @@ import {
   type CreditRepository,
 } from '../../contracts/credit-repository.interface.js';
 import { installmentReference } from '../../domain/credit/credit.js';
+
+const WINDOW_MS = businessRules.credit.firstPaymentWindowMinutes * 60_000;
 
 /** Anula las compras cuya primera cuota no se pagó a tiempo. */
 @Injectable()
@@ -32,14 +35,17 @@ export class CancelUnstartedCredits {
   ) {}
 
   async execute(): Promise<void> {
-    for (const { id, status } of await this.credits.findOpen()) {
-      if (status !== 'pending') continue;
-      try {
-        await this.cancel(id);
-      } catch (error) {
-        this.logger.error(`No se pudo anular el crédito ${id}`, error);
-      }
-    }
+    const createdUntil = new Date(this.clock.now().getTime() - WINDOW_MS);
+    await processInBatches(
+      (page) => this.credits.findNotStarted(createdUntil, page),
+      async (id) => {
+        try {
+          await this.cancel(id);
+        } catch (error) {
+          this.logger.error(`No se pudo anular el crédito ${id}`, error);
+        }
+      },
+    );
   }
 
   /** Lo omite si hay un pago abierto, incierto o por aplicar. */
@@ -47,10 +53,9 @@ export class CancelUnstartedCredits {
     await this.unitOfWork.run(async () => {
       const now = this.clock.now();
       const credit = await this.credits.findById(creditId);
-      const windowMs = businessRules.credit.firstPaymentWindowMinutes * 60_000;
       if (
         credit?.status !== 'pending' ||
-        now.getTime() < credit.createdAt.getTime() + windowMs
+        now.getTime() < credit.createdAt.getTime() + WINDOW_MS
       ) {
         return;
       }

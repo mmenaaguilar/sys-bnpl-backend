@@ -21,4 +21,11 @@ export class PasswordAttemptsPostgresRepository implements PasswordAttemptsRepos
     );
     return row && PasswordAttempts.restore({ email, dates: row.dates });
   }
+
+  async deleteUnusedSince(date: Date): Promise<void> {
+    await this.database.query(
+      `DELETE FROM auth.password_attempts WHERE $1::timestamptz >= ALL (dates)`,
+      [date],
+    );
+  }
 }

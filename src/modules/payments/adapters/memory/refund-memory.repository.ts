@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { pageOf } from '../../../../infrastructure/adapters/memory.page.js';
 import { MemoryUnitOfWork } from '../../../../infrastructure/adapters/memory.unit-of-work.js';
+import type { Page } from '../../../../kernel/batches.js';
 import type { RefundRepository } from '../../contracts/refund-repository.interface.js';
 import type { RefundData } from '../../domain/refund/refund.model.js';
 import { Refund } from '../../domain/refund/refund.js';
@@ -29,8 +31,25 @@ export class RefundMemoryRepository implements RefundRepository {
     return this.filter((refund) => refund.reference === reference);
   }
 
-  async findUnfinished(): Promise<Refund[]> {
-    return this.filter(({ status }) => status !== 'completed');
+  async findToSend(maxFailures: number, page: Page): Promise<string[]> {
+    const refunds = this.filter((data) =>
+      Refund.restore(data).canBeSent(maxFailures),
+    );
+    return pageOf(
+      refunds.map(({ id }) => id),
+      page,
+    );
+  }
+
+  async findToApply(page: Page): Promise<string[]> {
+    const refunds = this.filter(
+      ({ status, kind, appliedAt }) =>
+        status === 'completed' && kind === 'return' && !appliedAt,
+    );
+    return pageOf(
+      refunds.map(({ id }) => id),
+      page,
+    );
   }
 
   private filter(matches: (refund: RefundData) => boolean): Refund[] {

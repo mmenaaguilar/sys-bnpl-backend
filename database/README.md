@@ -4,7 +4,7 @@
 - `schema/`: cómo está la base hoy, un archivo por módulo. Se genera con `npm run db:schema`; no se edita a mano.
 
 ## Cambiar la base
-1. Crea el siguiente archivo en `migrations/`, como `0008_agregar_telefono.sql`. Nunca edites uno que ya se aplicó.
+1. Crea el siguiente archivo en `migrations/`, como `0009_add_phone.sql`. Nunca edites uno que ya se aplicó.
 2. Con Docker abierto, ejecuta `npm run db:schema` para actualizar `schema/`.
 3. Ejecuta `npm run test:db` y luego `npm run db:migrate`.
 

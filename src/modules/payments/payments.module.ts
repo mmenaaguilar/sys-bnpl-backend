@@ -27,6 +27,7 @@ import { PAYMENT_REPOSITORY } from './contracts/payment-repository.interface.js'
 import { REFUND_REPOSITORY } from './contracts/refund-repository.interface.js';
 import { WEBHOOK_REPOSITORY } from './contracts/webhook-repository.interface.js';
 import { ChangePaymentMethod } from './use-cases/change-payment-method/change-payment-method.js';
+import { DeliverResults } from './use-cases/deliver-results/deliver-results.js';
 import { GetPaymentHistory } from './use-cases/get-payment-history/get-payment-history.js';
 import { GetPaymentMethods } from './use-cases/get-payment-methods/get-payment-methods.js';
 import { ProcessRefunds } from './use-cases/process-refunds/process-refunds.js';
@@ -44,6 +45,7 @@ import { VerifyPendingAttempts } from './use-cases/verify-pending-attempts/verif
     VerifyPendingAttempts,
     RequestRefund,
     ProcessRefunds,
+    DeliverResults,
     GetPaymentHistory,
     GetPaymentMethods,
     PaymentsJobs,
@@ -95,6 +97,6 @@ import { VerifyPendingAttempts } from './use-cases/verify-pending-attempts/verif
     ),
     { provide: EXCHANGE_RATES, useClass: ExchangeRatesMemory },
   ],
-  exports: [StartCharge, RequestRefund, GetPaymentHistory],
+  exports: [StartCharge, RequestRefund, GetPaymentHistory, DeliverResults],
 })
 export class PaymentsModule {}

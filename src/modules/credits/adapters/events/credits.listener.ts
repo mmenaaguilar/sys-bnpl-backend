@@ -27,9 +27,7 @@ export class CreditsListener implements OnModuleInit {
       this.applyInstallmentPayment.execute(event),
     );
     this.events.subscribe<RefundCompleted>(REFUND_COMPLETED, async (event) => {
-      if (event.kind === 'return') {
-        await this.recordRefund.execute(event.reference, event.amount);
-      }
+      if (event.kind === 'return') await this.recordRefund.execute(event);
     });
   }
 }

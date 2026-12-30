@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import { pageOf } from '../../../../infrastructure/adapters/memory.page.js';
 import { MemoryUnitOfWork } from '../../../../infrastructure/adapters/memory.unit-of-work.js';
+import type { Page } from '../../../../kernel/batches.js';
 import type { CreditRepository } from '../../contracts/credit-repository.interface.js';
 import type { CreditData } from '../../domain/credit/credit.model.js';
 import { Credit } from '../../domain/credit/credit.js';
-
-const OPEN_STATUSES = ['pending', 'active', 'overdue', 'written-off'];
 
 @Injectable()
 export class CreditMemoryRepository implements CreditRepository {
@@ -34,13 +34,43 @@ export class CreditMemoryRepository implements CreditRepository {
     return this.filter((credit) => credit.customerId === customerId);
   }
 
-  async findOpen(): Promise<Credit[]> {
-    return this.filter(({ status }) => OPEN_STATUSES.includes(status));
+  async findActive(): Promise<Credit[]> {
+    return this.filter(({ status }) => ['active', 'overdue'].includes(status));
   }
 
-  async findClosedSince(date: Date): Promise<Credit[]> {
-    return this.filter(
-      ({ closedAt }) => closedAt !== undefined && closedAt >= date,
+  async findNotStarted(createdUntil: Date, page: Page): Promise<string[]> {
+    return this.pageWhere(
+      ({ status, createdAt }) =>
+        status === 'pending' && createdAt <= createdUntil,
+      page,
+    );
+  }
+
+  /** Lo prueba sobre una copia: así decide la misma regla que lo aplica. */
+  async findNewlyOverdue(now: Date, page: Page): Promise<string[]> {
+    return this.pageWhere((credit) => {
+      const isNew = credit.updateOverdue(now);
+      return isNew || credit.writeOff(now) !== undefined;
+    }, page);
+  }
+
+  /** Lo prueba sobre una copia: así decide la misma regla que lo aplica. */
+  async findToRemind(
+    now: Date,
+    daysBefore: number,
+    page: Page,
+  ): Promise<string[]> {
+    return this.pageWhere(
+      (credit) => credit.takeReminders(now, daysBefore).length > 0,
+      page,
+    );
+  }
+
+  private pageWhere(matches: (copy: Credit) => boolean, page: Page): string[] {
+    const found = this.filter(() => true).filter(matches);
+    return pageOf(
+      found.map(({ id }) => id),
+      page,
     );
   }
 

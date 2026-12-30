@@ -1,5 +1,6 @@
 import type { PostgresDatabase } from '../../../../infrastructure/adapters/postgres/postgres.database.js';
 import { optional } from '../../../../infrastructure/adapters/postgres/rows.js';
+import type { Page } from '../../../../kernel/batches.js';
 import type { NoticeRepository } from '../../contracts/notice-repository.interface.js';
 import type { NoticeType } from '../../domain/notice/notice.model.js';
 import { Notice } from '../../domain/notice/notice.js';
@@ -44,12 +45,24 @@ export class NoticePostgresRepository implements NoticeRepository {
     );
   }
 
-  async findUndelivered(): Promise<Notice[]> {
-    const rows = await this.database.query<NoticeRow>(
-      `SELECT * FROM merchants.notices
-       WHERE delivered_at IS NULL ORDER BY sequence`,
+  async findDue(now: Date, maxFailures: number, page: Page): Promise<string[]> {
+    const rows = await this.database.query<{ id: string }>(
+      `SELECT id FROM merchants.notices
+       WHERE delivered_at IS NULL AND next_attempt_at <= $1 AND failures < $2
+         AND id > $3
+       ORDER BY id LIMIT $4`,
+      [now, maxFailures, page.after, page.limit],
     );
-    return rows.map((row) =>
+    return rows.map(({ id }) => id);
+  }
+
+  async findById(id: string): Promise<Notice | undefined> {
+    const [row] = await this.database.query<NoticeRow>(
+      'SELECT * FROM merchants.notices WHERE id = $1',
+      [id],
+    );
+    return (
+      row &&
       Notice.restore({
         id: row.id,
         merchantId: row.merchant_id,
@@ -60,7 +73,7 @@ export class NoticePostgresRepository implements NoticeRepository {
         failures: row.failures,
         nextAttemptAt: row.next_attempt_at,
         deliveredAt: optional(row.delivered_at),
-      }),
+      })
     );
   }
 }

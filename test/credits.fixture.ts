@@ -10,6 +10,7 @@ import {
 import { Money } from '../src/kernel/money/money.js';
 import { AccountingService } from '../src/modules/accounting/index.js';
 import { CreditsJobs } from '../src/modules/credits/adapters/jobs/credits.jobs.js';
+import { OverdueJobs } from '../src/modules/credits/adapters/jobs/overdue.jobs.js';
 import { GetMyCredits } from '../src/modules/credits/use-cases/get-my-credits/get-my-credits.js';
 import { RequestCredit } from '../src/modules/credits/use-cases/request-credit/request-credit.js';
 import { StartInstallmentPayment } from '../src/modules/credits/use-cases/start-installment-payment/start-installment-payment.js';
@@ -106,7 +107,10 @@ export async function createCredits() {
     openPayment,
     sendWebhook,
     payInstallment,
-    runJobs: () => app.get(CreditsJobs).run(),
+    runJobs: async () => {
+      await app.get(CreditsJobs).run();
+      await app.get(OverdueJobs).run();
+    },
     runPaymentJobs: () => app.get(PaymentsJobs).run(),
     creditOf: async (creditId: string, customerId = 'ana') => {
       const credit = await app.get(GetMyCredits).findOne(customerId, creditId);
