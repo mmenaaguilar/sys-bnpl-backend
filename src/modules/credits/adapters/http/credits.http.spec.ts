@@ -44,7 +44,7 @@ describe('Rutas de credits', () => {
       outstandingBalance: { cents: 225_00, currency: 'PEN' },
     });
     const list = await ana.get('/credits').expect(200);
-    expect(list.body).toEqual([credit.body]);
+    expect(list.body).toEqual({ credits: [credit.body], total: 1 });
     const portfolio = await as('root', 'admin')
       .get('/credits/portfolio')
       .expect(200);
@@ -76,12 +76,47 @@ describe('Rutas de credits', () => {
     expect(confirmed).not.toHaveProperty('nextPayment');
   });
 
+  it('da las compras por página, primero la más reciente', async () => {
+    const created: { orderId: string; creditId: string }[] = [];
+    for (let count = 0; count < 3; count++) {
+      const credit = await t.requestCredit();
+      for (const number of [1, 2, 3, 4]) {
+        await t.payInstallment(credit.creditId, number);
+      }
+      created.push(credit);
+    }
+    const [first, second, third] = created;
+    const list = async (query: string) => {
+      const { body } = await as('ana').get(`/credits?${query}`).expect(200);
+      return [body.credits.map(({ id }: { id: string }) => id), body.total];
+    };
+
+    expect(await list('size=2')).toEqual([
+      [third?.creditId, second?.creditId],
+      3,
+    ]);
+    expect(await list('size=2&page=2')).toEqual([[first?.creditId], 3]);
+    expect(await list('size=2&page=3')).toEqual([[], 3]);
+    expect(await list(`orderId=${second?.orderId}`)).toEqual([
+      [second?.creditId],
+      1,
+    ]);
+    expect(await list(`ids=${first?.creditId},otra`)).toEqual([
+      [first?.creditId],
+      1,
+    ]);
+    await as('ana').get('/credits?page=0').expect(400);
+  });
+
   it('separa a cada cliente y cada rol', async () => {
     const { orderId, creditId } = await t.requestCredit();
     const luis = as('luis');
 
     await luis.get(`/credits/${creditId}`).expect(404);
-    await luis.get('/credits').expect(200, []);
+    await luis.get('/credits').expect(200, { credits: [], total: 0 });
+    await luis
+      .get(`/credits?orderId=${orderId}&ids=${creditId}`)
+      .expect(200, { credits: [], total: 0 });
     await luis
       .post(`/credits/${creditId}/installments/1/payment`, {
         method: 'simulated',

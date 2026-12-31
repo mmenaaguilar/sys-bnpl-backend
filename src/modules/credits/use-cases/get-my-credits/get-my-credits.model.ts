@@ -20,6 +20,11 @@ export interface CreditSummary extends Pick<
   readonly installments: readonly Omit<InstallmentData, 'reminders'>[];
 }
 
+export interface CreditSummaryPage {
+  readonly credits: readonly CreditSummary[];
+  readonly total: number;
+}
+
 export interface CreditDetail extends CreditSummary {
   /** Pago de la siguiente cuota, si ya se intentó. */
   readonly nextPayment?: PaymentHistory;

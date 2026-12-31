@@ -7,6 +7,8 @@ import {
 import type { Page } from '../../../../kernel/batches.js';
 import type {
   ActiveCreditTotals,
+  CreditFilter,
+  CreditPage,
   CreditRepository,
 } from '../../contracts/credit-repository.interface.js';
 import type {
@@ -43,6 +45,12 @@ interface CreditRow {
     readonly reminders: readonly ReminderKind[];
   }[];
 }
+
+const SELECT_CREDITS = `SELECT *, (
+    SELECT json_agg(item ORDER BY number) FROM credits.installments item
+    WHERE item.credit_id = credits.id
+  ) AS installments
+  FROM credits.credits`;
 
 export class CreditPostgresRepository implements CreditRepository {
   constructor(private readonly database: PostgresDatabase) {}
@@ -119,6 +127,26 @@ export class CreditPostgresRepository implements CreditRepository {
 
   findByCustomer(customerId: string): Promise<Credit[]> {
     return this.findWhere('customer_id = $1', customerId);
+  }
+
+  async findPage(
+    customerId: string,
+    { offset, limit, orderId, ids }: CreditFilter,
+  ): Promise<CreditPage> {
+    const matches = `customer_id = $1
+      AND ($2::text IS NULL OR order_id = $2)
+      AND ($3::text[] IS NULL OR id = ANY ($3))`;
+    const values = [customerId, orderId ?? null, ids ?? null];
+    const rows = await this.database.query<CreditRow>(
+      `${SELECT_CREDITS} WHERE ${matches}
+       ORDER BY sequence DESC LIMIT $4 OFFSET $5`,
+      [...values, limit, offset],
+    );
+    const [count] = await this.database.query<{ total: number }>(
+      `SELECT count(*)::bigint AS total FROM credits.credits WHERE ${matches}`,
+      values,
+    );
+    return { credits: rows.map(toCredit), total: count?.total ?? 0 };
   }
 
   async sumActive(): Promise<ActiveCreditTotals> {
@@ -204,11 +232,7 @@ export class CreditPostgresRepository implements CreditRepository {
     ...values: readonly unknown[]
   ): Promise<Credit[]> {
     const rows = await this.database.query<CreditRow>(
-      `SELECT *, (
-         SELECT json_agg(item ORDER BY number) FROM credits.installments item
-         WHERE item.credit_id = credits.id
-       ) AS installments
-       FROM credits.credits WHERE ${condition} ORDER BY sequence`,
+      `${SELECT_CREDITS} WHERE ${condition} ORDER BY sequence`,
       values,
     );
     return rows.map(toCredit);

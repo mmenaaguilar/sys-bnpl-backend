@@ -13,11 +13,29 @@ export interface ActiveCreditTotals {
   readonly overdue: Money;
 }
 
+export interface CreditFilter {
+  /** Cuántos se saltan antes de los que se piden. */
+  readonly offset: number;
+  readonly limit: number;
+  /** Solo el de este pedido. */
+  readonly orderId?: string;
+  /** Solo los de esta lista. */
+  readonly ids?: readonly string[];
+}
+
+export interface CreditPage {
+  readonly credits: readonly Credit[];
+  /** Cuántos cumplen el filtro en todas las páginas. */
+  readonly total: number;
+}
+
 export interface CreditRepository {
   save(credit: Credit): Promise<void>;
   findById(id: string): Promise<Credit | undefined>;
   findByOrder(orderId: string): Promise<Credit | undefined>;
   findByCustomer(customerId: string): Promise<Credit[]>;
+  /** Una parte de los créditos de un cliente, primero el más reciente. */
+  findPage(customerId: string, filter: CreditFilter): Promise<CreditPage>;
   sumActive(): Promise<ActiveCreditTotals>;
   /** Los `id` sin la primera cuota pagada, creados hasta una fecha. */
   findNotStarted(createdUntil: Date, page: Page): Promise<string[]>;

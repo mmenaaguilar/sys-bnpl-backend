@@ -8,6 +8,7 @@ import {
   Param,
   ParseIntPipe,
   Post,
+  Query,
 } from '@nestjs/common';
 import { AllowRoles } from '../../../../infrastructure/auth/access.decorators.js';
 import type { AuthenticatedUser } from '../../../../infrastructure/auth/authenticated-user.js';
@@ -17,6 +18,7 @@ import { GetPortfolio } from '../../use-cases/get-portfolio/get-portfolio.js';
 import { RequestCredit } from '../../use-cases/request-credit/request-credit.js';
 import { RequestReturn } from '../../use-cases/request-return/request-return.js';
 import { StartInstallmentPayment } from '../../use-cases/start-installment-payment/start-installment-payment.js';
+import { parseCreditQuery } from './credit-query.js';
 
 @Controller()
 export class CreditsController {
@@ -67,8 +69,11 @@ export class CreditsController {
 
   @AllowRoles('customer')
   @Get('credits')
-  list(@CurrentUser() user: AuthenticatedUser) {
-    return this.getMyCredits.execute(user.id);
+  list(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: Record<string, unknown>,
+  ) {
+    return this.getMyCredits.execute(user.id, parseCreditQuery(query));
   }
 
   @AllowRoles('admin')

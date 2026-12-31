@@ -5,6 +5,8 @@ import type { Page } from '../../../../kernel/batches.js';
 import { Money } from '../../../../kernel/money/money.js';
 import type {
   ActiveCreditTotals,
+  CreditFilter,
+  CreditPage,
   CreditRepository,
 } from '../../contracts/credit-repository.interface.js';
 import type { CreditData } from '../../domain/credit/credit.model.js';
@@ -36,6 +38,22 @@ export class CreditMemoryRepository implements CreditRepository {
 
   async findByCustomer(customerId: string): Promise<Credit[]> {
     return this.filter((credit) => credit.customerId === customerId);
+  }
+
+  async findPage(
+    customerId: string,
+    { offset, limit, orderId, ids }: CreditFilter,
+  ): Promise<CreditPage> {
+    const found = this.filter(
+      (credit) =>
+        credit.customerId === customerId &&
+        (!orderId || credit.orderId === orderId) &&
+        (!ids || ids.includes(credit.id)),
+    ).toReversed();
+    return {
+      credits: found.slice(offset, offset + limit),
+      total: found.length,
+    };
   }
 
   async sumActive(): Promise<ActiveCreditTotals> {

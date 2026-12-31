@@ -107,7 +107,8 @@ En desarrollo, si falta la clave o Resend no acepta el envío, el código aparec
 - `GET /orders/:id/quote`: cuotas, fechas, mora y evaluación, antes de aceptar.
 - `POST /orders/:id/return`: la tienda devuelve la compra completa, con su clave en `x-merchant-key`.
 - `POST /credits`: crea la compra en cuotas. Cuerpo: `{ "orderId": "...", "acceptsTerms": true }`.
-- `GET /credits` y `GET /credits/:id`: compras del cliente, con sus cuotas. La segunda incluye el pago de la siguiente cuota, si ya se intentó.
+- `GET /credits?page=1&size=4`: compras del cliente por página, primero la más reciente, y cuántas hay en total (`total`). `size` llega hasta 50. Con `orderId` da la de un pedido, y con `ids`, separados por comas, solo esas.
+- `GET /credits/:id`: una compra con sus cuotas y el pago de la siguiente, si ya se intentó.
 - `GET /credit-profile`: puntos, cupo, compras a la vez e historial, solo los del propio cliente.
 - `POST /credits/:id/installments/:number/payment`: inicia el pago de una cuota y devuelve el enlace. Cuerpo: `{ "method": "simulated" }`.
 - `GET /credits/portfolio`: deuda, mora, pérdidas y ganancia. Solo con el rol `admin`.

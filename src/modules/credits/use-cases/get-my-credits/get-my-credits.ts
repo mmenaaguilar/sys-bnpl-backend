@@ -2,13 +2,18 @@ import { Inject, Injectable } from '@nestjs/common';
 import { GetPaymentHistory } from '../../../payments/index.js';
 import {
   CREDIT_REPOSITORY,
+  type CreditFilter,
   type CreditRepository,
 } from '../../contracts/credit-repository.interface.js';
 import {
   type Credit,
   installmentReference,
 } from '../../domain/credit/credit.js';
-import type { CreditDetail, CreditSummary } from './get-my-credits.model.js';
+import type {
+  CreditDetail,
+  CreditSummary,
+  CreditSummaryPage,
+} from './get-my-credits.model.js';
 
 function summarize(credit: Credit): CreditSummary {
   const data = credit.toData();
@@ -43,8 +48,13 @@ export class GetMyCredits {
     private readonly history: GetPaymentHistory,
   ) {}
 
-  async execute(customerId: string): Promise<CreditSummary[]> {
-    return (await this.credits.findByCustomer(customerId)).map(summarize);
+  /** Una página, primero el más reciente. */
+  async execute(
+    customerId: string,
+    filter: CreditFilter,
+  ): Promise<CreditSummaryPage> {
+    const { credits, total } = await this.credits.findPage(customerId, filter);
+    return { credits: credits.map(summarize), total };
   }
 
   /** Devuelve `undefined` si no existe o es de otro cliente. */

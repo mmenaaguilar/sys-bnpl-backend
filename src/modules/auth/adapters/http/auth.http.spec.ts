@@ -67,7 +67,7 @@ describe('Rutas de auth', () => {
     const { body } = await get('/auth/me', cookie).expect(200);
     expect(body).toMatchObject({ name: 'Nora Paz', role: 'customer' });
     expect(body).not.toHaveProperty('dni');
-    await get('/credits', cookie).expect(200, []);
+    await get('/credits', cookie).expect(200, { credits: [], total: 0 });
     await post('/auth/profile', profile, cookie).expect(403);
   });
 
@@ -172,7 +172,7 @@ describe('Rutas de auth', () => {
     await get('/credits', cookie).expect(403);
     await post('/auth/profile', profile, cookie).expect(200);
 
-    await get('/credits', cookie).expect(200, []);
+    await get('/credits', cookie).expect(200, { credits: [], total: 0 });
     expect((await get('/auth/me', cookie)).body.role).toBe('admin');
   });
 
