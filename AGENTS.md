@@ -27,13 +27,21 @@ Fuera de los módulos, y sin depender de ninguno:
 - No llames a una pasarela dentro de `UnitOfWork.run`: guarda el intento antes y llama después.
 - La hora se obtiene de `Clock`, no de `new Date()`.
 - Los valores del negocio están en `src/config/business-rules.ts`. El dominio los recibe como parámetro.
+- Una lista que puede crecer se entrega por páginas, con su total.
+- Los cambios en `domain` o en los casos de uso se avisan al usuario antes de hacerlos.
 - Toda ruta es privada salvo `@Public()`. El caso de uso comprueba que el recurso sea del cliente.
 - Las claves van en `.env`, nunca en el código ni en el chat.
 
 ## Técnica
 - ESM: los imports relativos terminan en `.js`. Las interfaces se importan con `type`.
 - Pruebas con Vitest (`vi.fn()`), junto al código como `*.spec.ts`.
-- Antes de cerrar una fase: `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test` y `npm run build`.
+- Antes de cerrar una fase: `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test`, `npm run build` y `npm run test:db`.
+
+## Levantar el proyecto
+- Sin Docker para el backend: `npm run start:dev`, con PostgreSQL encendido.
+- Con Docker: `docker compose up --build --watch` abre el backend y PostgreSQL, ya conectados, y aplica las migraciones. En un equipo nuevo, antes, `docker compose run --build --rm setup` crea el `.env`.
+- Las dos formas usan la misma base y el mismo puerto: no las abras a la vez. Los pasos completos están en `README.md`.
+- `npm test` nunca usa la base real, y `npm run test:db` usa una desechable.
 
 ## Dependencias
 - Solo npm; no mezclar con Yarn. Instala con `npm ci`.
@@ -42,7 +50,7 @@ Fuera de los módulos, y sin depender de ninguno:
 - Tras cambiar dependencias: `npm audit` y `npm audit signatures`.
 
 ## Fases
-Una rama por fase, desde `main` actualizado. Solo se integra con las pruebas pasando y con la aprobación del usuario. Git es solo local por ahora.
+Trabaja en la rama actual; crea otra solo si el usuario lo pide. Solo se integra en `main` con las pruebas pasando y con la aprobación del usuario. No envíes nada a GitHub sin preguntar antes.
 
 ## Guías por tarea (skills)
 Lee la guía completa antes de empezar la tarea:

@@ -12,15 +12,15 @@ description: Cierra una fase o rama de sys-bnpl con las comprobaciones, la revis
    - `npm run format:check`
    - `npm test`
    - `npm run build`
-3. **Arranca la aplicación** y prueba las rutas nuevas, también sin usuario y con el recurso de otro cliente.
+   - `npm run test:db`, con Docker Desktop abierto
+3. **Arranca la aplicación** y prueba las rutas nuevas, también sin usuario y con el recurso de otro cliente. Si cambió algo de Docker, la configuración o el arranque, repítelo con `docker compose up --build --watch`.
 4. **Revisa los cambios** con `git status` y `git diff main`: sin claves, archivos temporales ni cambios en el interior de otro módulo.
 5. **Actualiza** el estado en `README.md` y, si algo cambió con acuerdo del usuario, `../plan.md`.
-6. **Registra** el trabajo en la rama de la fase.
+6. **Registra** el trabajo en la rama actual.
 7. **Informa** en español sencillo: qué quedó hecho, resultado real de las pruebas, diferencias con el plan y pendientes.
 8. **Pide aprobación y detente.** No integres ni empieces la fase siguiente sin ella.
 
 ## Con la aprobación
-1. `git switch main` y `git merge --no-ff <branch>`.
-2. Crea la rama siguiente desde `main`, con el nombre que indica el plan.
+Si trabajaste en otra rama, `git switch main` y `git merge --no-ff <branch>`. Crea ramas solo si el usuario lo pide.
 
-No subas nada a GitHub hasta que el usuario lo indique. Si una prueba falla, corrige la causa; no la borres ni la debilites.
+No subas nada a GitHub sin preguntar antes. Si una prueba falla, corrige la causa; no la borres ni la debilites.
