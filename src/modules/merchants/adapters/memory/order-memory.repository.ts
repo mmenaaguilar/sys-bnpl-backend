@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { MemoryUnitOfWork } from '../../../../infrastructure/adapters/memory.unit-of-work.js';
 import { Money } from '../../../../kernel/money/money.js';
-import type { OrderRepository } from '../../contracts/order-repository.interface.js';
+import type {
+  OrderFilter,
+  OrderPage,
+  OrderRepository,
+} from '../../contracts/order-repository.interface.js';
 import type {
   OrderData,
   Settlement,
@@ -42,12 +46,24 @@ export class OrderMemoryRepository implements OrderRepository {
     return data && Order.restore(data);
   }
 
-  async findRecent(merchantId: string, limit: number): Promise<Order[]> {
-    return [...this.orders.values()]
-      .filter((order) => order.merchantId === merchantId)
-      .toReversed()
-      .slice(0, limit)
-      .map((data) => Order.restore(data));
+  async findPage(
+    merchantId: string,
+    { offset, limit, from, until }: OrderFilter,
+  ): Promise<OrderPage> {
+    const found = [...this.orders.values()]
+      .filter(
+        (order) =>
+          order.merchantId === merchantId &&
+          (!from || order.createdAt >= from) &&
+          (!until || order.createdAt < until),
+      )
+      .toReversed();
+    return {
+      orders: found
+        .slice(offset, offset + limit)
+        .map((data) => Order.restore(data)),
+      total: found.length,
+    };
   }
 
   async sumSettlements(merchantId: string): Promise<SettlementTotals> {

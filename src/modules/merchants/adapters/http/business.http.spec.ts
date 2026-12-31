@@ -93,6 +93,22 @@ describe('Panel de tiendas', () => {
     await sell(key).expect(422);
   });
 
+  it('registrada solo con su nombre, vende después de completar las direcciones', async () => {
+    const { name } = settings;
+    const { body } = await call('post', own, rosa, { name, company }).expect(
+      201,
+    );
+    const path = `${own}/${body.merchant.id}`;
+    expect(body.merchant).toMatchObject({ returnOrigins: [], webhookUrl: '' });
+    const test = await call('post', `${path}/test-notice`, rosa);
+    expect(test.body).toEqual({ delivered: false });
+
+    await call('post', `/admin/merchants/${body.merchant.id}/activate`, admin);
+    await sell(body.key).expect(422);
+    await call('put', path, rosa, settings).expect(200);
+    await sell(body.key).expect(200);
+  });
+
   it('registrar la primera tienda convierte al cliente en dueño', async () => {
     const customer = ['rosa', 'customer'] as const;
     await call('get', own, customer).expect(403);
@@ -166,6 +182,12 @@ describe('Panel de tiendas', () => {
       admin,
     ).expect(422);
     await call('get', `${path}/activity`, rosa).expect(200);
+    const page = await call('get', `${path}/orders?page=1&size=5`, rosa);
+    expect(page.body).toMatchObject({
+      orders: [{ merchantOrderId: 'C-1' }],
+      total: 1,
+    });
+    await call('get', `${path}/orders?page=0`, rosa).expect(400);
   });
 
   it('las claves se ven una sola vez', async () => {

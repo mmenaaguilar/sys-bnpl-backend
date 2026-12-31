@@ -25,13 +25,16 @@ const MAX_ORIGINS = 5;
 export class Merchant {
   private constructor(private data: MerchantData) {}
 
+  /** Las direcciones se pueden completar después. Sin ellas no crea pedidos. */
   static register(
     merchant: NewMerchant & { readonly company: Company },
     policy: AddressPolicy,
   ): Merchant {
     return new Merchant({
       ...merchant,
-      ...parseSettings(merchant, policy),
+      ...(hasAddresses(merchant)
+        ? parseSettings(merchant, policy)
+        : { name: parseName(merchant.name) }),
       company: parseCompany(merchant.company),
       status: 'pending',
     });
@@ -143,16 +146,24 @@ export class Merchant {
   }
 }
 
-function parseSettings(
-  { name, returnOrigins, webhookUrl }: MerchantSettings,
-  policy: AddressPolicy,
-): MerchantSettings {
+const hasAddresses = ({ returnOrigins, webhookUrl }: MerchantSettings) =>
+  returnOrigins.length > 0 || webhookUrl !== '';
+
+function parseName(name: string): string {
   const cleanName = name.trim().replace(/\s+/g, ' ');
   if (!cleanName || cleanName.length > MAX_NAME_LENGTH) {
     throw new InvalidMerchantError(
       `El nombre de la tienda debe tener entre 1 y ${MAX_NAME_LENGTH} letras.`,
     );
   }
+  return cleanName;
+}
+
+function parseSettings(
+  { name, returnOrigins, webhookUrl }: MerchantSettings,
+  policy: AddressPolicy,
+): MerchantSettings {
+  const cleanName = parseName(name);
   const origins = new Set(
     returnOrigins.map((origin) => parseOrigin(origin, policy)),
   );

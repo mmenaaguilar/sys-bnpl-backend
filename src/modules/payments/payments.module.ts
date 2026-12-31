@@ -53,7 +53,7 @@ import { VerifyPendingAttempts } from './use-cases/verify-pending-attempts/verif
       provide: SimulatedGateway,
       useFactory: () =>
         new SimulatedGateway({
-          baseUrl: `http://localhost:${process.env.PORT ?? 3000}`,
+          baseUrl: environment.frontUrl,
         }),
     },
     {

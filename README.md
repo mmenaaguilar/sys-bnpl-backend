@@ -146,12 +146,13 @@ stripe listen --events checkout.session.completed,checkout.session.expired --for
 
 Una persona con cuenta registra hasta 5 tiendas. Cada una espera la aprobación del administrador antes de vender.
 
-- `GET` y `POST /business/merchants`: ver las propias y registrar una. Cuerpo: `{ "name": "...", "returnOrigins": ["https://tienda.pe"], "webhookUrl": "https://tienda.pe/avisos", "company": { "ruc": "...", "legalName": "...", "address": "...", "phone": "..." } }`. Con la primera, un cliente pasa a ser `owner`. La respuesta incluye `key` y `webhookSecret`, que no se vuelven a mostrar.
+- `GET` y `POST /business/merchants`: ver las propias y registrar una. Cuerpo: `{ "name": "...", "returnOrigins": ["https://tienda.pe"], "webhookUrl": "https://tienda.pe/avisos", "company": { "ruc": "...", "legalName": "...", "address": "...", "phone": "..." } }`. `returnOrigins` y `webhookUrl` son opcionales al registrar: sin ellos la tienda no crea pedidos hasta que se completan. Con la primera, un cliente pasa a ser `owner`. La respuesta incluye `key` y `webhookSecret`, que no se vuelven a mostrar.
 - `PUT /business/merchants/:id`: cambiar nombre y direcciones.
 - `PUT /business/merchants/:id/company`: cambiar los datos de la empresa. Aprobada, conserva el RUC y la razón social.
 - `POST /business/merchants/:id/close`: desvincularla para siempre. Sus ventas se conservan.
 - `POST /business/merchants/:id/key` y `.../webhook-secret`: crear otra clave; la anterior deja de servir.
-- `GET /business/merchants/:id/activity`: totales y los últimos 100 pedidos, con el estado de su aviso.
+- `GET /business/merchants/:id/activity`: totales de dinero y comisión.
+- `GET /business/merchants/:id/orders?page=1&size=5&day=2026-12-30`: los pedidos por página, con el estado de su aviso, y cuántos hay en total (`total`). `size` llega hasta 50; `day` es opcional y usa la hora de Perú.
 - `POST /business/merchants/:id/notices/:noticeId/resend`: volver a enviar un aviso que no llegó.
 - `POST /business/merchants/:id/test-notice`: enviar un aviso de tipo `test` y ver cómo respondió la tienda.
 - `GET /business/merchants/:id/team`, `POST .../invitations` con `{ "email": "..." }`, `DELETE .../invitations/:invitationId` y `DELETE .../collaborators/:accountId`: colaboradores de la tienda, solo para el dueño. Un colaborador puede salir solo.

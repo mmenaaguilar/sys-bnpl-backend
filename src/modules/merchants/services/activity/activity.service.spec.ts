@@ -64,8 +64,9 @@ describe('Actividad de una tienda', () => {
       });
     return { id: merchant.id, order, service };
   };
-  const noticeOf = async (id: string) =>
-    (await activity.get('rosa', id)).orders[0]?.notice;
+  const ordersOf = (id: string, filter = {}, accountId = 'rosa') =>
+    activity.getOrders(accountId, id, { offset: 0, limit: 5, ...filter });
+  const noticeOf = async (id: string) => (await ordersOf(id)).orders[0]?.notice;
 
   it('muestra ventas, devoluciones y lo recibido', async () => {
     const { id, order, service } = await openStore();
@@ -76,7 +77,8 @@ describe('Actividad de una tienda', () => {
     await service.settleMerchant(returned.orderId);
     await service.returnOrder(returned.orderId);
 
-    const { totals, orders } = await activity.get('rosa', id);
+    const { totals } = await activity.get('rosa', id);
+    const { orders } = await ordersOf(id);
     expect(totals).toEqual({
       sales: pen(600_00),
       returns: pen(300_00),
@@ -95,7 +97,6 @@ describe('Actividad de una tienda', () => {
 
     expect(await activity.get('rosa', id)).toEqual({
       commissionPercent: 8,
-      orders: [],
       totals: {
         sales: pen(0),
         returns: pen(0),
@@ -103,6 +104,27 @@ describe('Actividad de una tienda', () => {
         net: pen(0),
       },
     });
+  });
+
+  it('reparte los pedidos en páginas y los filtra por fecha', async () => {
+    const { id, order } = await openStore();
+    const other = await openStore('luis');
+    await other.order('B-1');
+    for (const number of ['A-1', 'A-2', 'A-3']) await order(number);
+    t.advanceMinutes(24 * 60);
+    await order('A-4');
+    const find = async (filter: object) => {
+      const { orders, total } = await ordersOf(id, filter);
+      return [total, ...orders.map((item) => item.merchantOrderId)];
+    };
+    const [latest] = (await ordersOf(id)).orders;
+    const from = latest?.createdAt;
+
+    expect(await find({ limit: 2 })).toEqual([4, 'A-4', 'A-3']);
+    expect(await find({ limit: 2, offset: 2 })).toEqual([4, 'A-2', 'A-1']);
+    expect(await find({ limit: 2, offset: 4 })).toEqual([4]);
+    expect(await find({ from })).toEqual([1, 'A-4']);
+    expect(await find({ until: from, limit: 1 })).toEqual([3, 'A-3']);
   });
 
   it('un aviso agotado se reenvía al momento, y uno entregado no', async () => {
@@ -154,10 +176,11 @@ describe('Actividad de una tienda', () => {
     const other = await openStore('luis');
     status = 500;
     await other.service.settleMerchant((await other.order('A-1')).orderId);
-    const [sold] = (await activity.get('luis', other.id)).orders;
+    const [sold] = (await ordersOf(other.id, {}, 'luis')).orders;
 
     for (const attempt of [
       () => activity.get('luis', own.id),
+      () => ordersOf(own.id, {}, 'luis'),
       () => activity.sendTest('luis', own.id),
       () => activity.resendNotice('luis', own.id, 'x'),
     ]) {

@@ -14,7 +14,7 @@ import { SimulatedGateway } from './simulated.gateway.js';
 
 const MAX_WEBHOOKS = 5;
 
-/** Hace de página de pago de la pasarela simulada. Solo para desarrollo. */
+/** Datos y resultado de cada cobro, para la página de pago del front. Solo para desarrollo. */
 @Public()
 @Controller('simulated-gateway/charges')
 export class SimulatedController {

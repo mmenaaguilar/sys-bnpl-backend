@@ -7,6 +7,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import { AllowRoles } from '../../../../infrastructure/auth/access.decorators.js';
 import type { AuthenticatedUser } from '../../../../infrastructure/auth/authenticated-user.js';
@@ -17,6 +18,7 @@ import type {
 } from '../../domain/merchant/merchant.model.js';
 import { ActivityService } from '../../services/activity/activity.service.js';
 import { StoresService } from '../../services/stores/stores.service.js';
+import { parseOrderQuery } from './order-query.js';
 
 const MAX_TEXT_LENGTH = 500;
 const MAX_ORIGINS = 20;
@@ -36,14 +38,14 @@ export class BusinessController {
     return this.accounts.findManagedBy(user.id);
   }
 
-  /** Con la primera, un cliente pasa a ser dueño. */
+  /** Con la primera, un cliente pasa a ser dueño. Las direcciones son opcionales. */
   @AllowRoles('customer')
   @Post()
   register(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown) {
-    const { company } = (body ?? {}) as Record<string, unknown>;
+    const data = (body ?? {}) as Record<string, unknown>;
     return this.accounts.register(user.id, {
-      ...parseSettings(body),
-      company: parseCompany(company),
+      ...parseSettings({ returnOrigins: [], webhookUrl: '', ...data }),
+      company: parseCompany(data.company),
     });
   }
 
@@ -76,6 +78,16 @@ export class BusinessController {
   @Get(':id/activity')
   getActivity(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.activity.get(user.id, id);
+  }
+
+  @AllowRoles('collaborator')
+  @Get(':id/orders')
+  getOrders(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Query() query: Record<string, unknown>,
+  ) {
+    return this.activity.getOrders(user.id, id, parseOrderQuery(query));
   }
 
   @AllowRoles('collaborator')

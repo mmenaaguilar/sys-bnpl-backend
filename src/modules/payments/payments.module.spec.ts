@@ -1,10 +1,12 @@
 import { Test } from '@nestjs/testing';
+import { chargeInput } from '../../../test/payments.fixture.js';
 import { AppModule } from '../../app.module.js';
 import {
   PAYMENT_GATEWAYS,
   type PaymentGateways,
 } from './contracts/payment-gateway.interface.js';
 import { UnsupportedPaymentMethodError } from './domain/payment/payment.errors.js';
+import { StartCharge } from './use-cases/start-charge/start-charge.js';
 
 describe('PaymentsModule', () => {
   afterEach(() => {
@@ -45,5 +47,19 @@ describe('PaymentsModule', () => {
 
     vi.stubEnv('PAYPAL_CLIENT_SECRET', '');
     expect((await gatewaysWith('')).list()).toEqual(['simulated']);
+  });
+
+  it('la pasarela simulada abre la página de pago del front', async () => {
+    vi.stubEnv('FRONT_URL', 'https://bnpl.test');
+    const module = await Test.createTestingModule({
+      imports: [AppModule],
+    }).compile();
+
+    expect(await module.get(StartCharge).execute(chargeInput)).toMatchObject({
+      status: 'ready',
+      paymentUrl: expect.stringMatching(
+        /^https:\/\/bnpl\.test\/simulated-gateway\/charges\/[\w-]+$/,
+      ),
+    });
   });
 });

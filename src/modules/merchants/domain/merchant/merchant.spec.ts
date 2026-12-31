@@ -153,6 +153,22 @@ describe('Merchant', () => {
     }
   });
 
+  it('se registra sin direcciones, pero al editar exige las dos', () => {
+    const empty = { returnOrigins: [], webhookUrl: '' };
+    const merchant = register(empty);
+    expect(merchant.toData()).toMatchObject({ name: 'Café Rosa', ...empty });
+    expect(() => register({ ...empty, name: ' ' })).toThrow(
+      InvalidMerchantError,
+    );
+    expect(() => register({ webhookUrl: '' })).toThrow(InvalidMerchantError);
+    expect(() =>
+      merchant.update({ name: 'Café Rosa', ...empty }, production),
+    ).toThrow(InvalidMerchantError);
+
+    merchant.update(input, production);
+    expect(merchant.toData().returnOrigins).toEqual(['https://cafe.pe']);
+  });
+
   it('un cambio inválido no modifica nada', () => {
     const merchant = register();
     const before = merchant.toData();

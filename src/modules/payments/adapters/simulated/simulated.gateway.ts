@@ -43,6 +43,7 @@ interface SimulatedCharge {
 interface SimulatedOptions {
   readonly method?: string;
   readonly currency?: Currency;
+  /** Front que muestra la página de pago. */
   readonly baseUrl?: string;
 }
 
@@ -67,7 +68,7 @@ export class SimulatedGateway implements PaymentGateway {
   constructor(options: SimulatedOptions = {}) {
     this.method = options.method ?? 'simulated';
     this.currency = options.currency ?? 'PEN';
-    this.baseUrl = options.baseUrl ?? 'http://localhost:3000';
+    this.baseUrl = options.baseUrl ?? 'http://localhost:4200';
   }
 
   createCharge(request: ChargeRequest): Promise<ChargeCreation> {

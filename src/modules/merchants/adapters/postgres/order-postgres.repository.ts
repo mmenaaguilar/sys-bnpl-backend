@@ -1,6 +1,10 @@
 import type { PostgresDatabase } from '../../../../infrastructure/adapters/postgres/postgres.database.js';
 import { toMoney } from '../../../../infrastructure/adapters/postgres/rows.js';
-import type { OrderRepository } from '../../contracts/order-repository.interface.js';
+import type {
+  OrderFilter,
+  OrderPage,
+  OrderRepository,
+} from '../../contracts/order-repository.interface.js';
 import { Order } from '../../domain/order/order.js';
 import type {
   OrderStatus,
@@ -83,13 +87,24 @@ export class OrderPostgresRepository implements OrderRepository {
     return row && toOrder(row);
   }
 
-  async findRecent(merchantId: string, limit: number): Promise<Order[]> {
+  async findPage(
+    merchantId: string,
+    { offset, limit, from, until }: OrderFilter,
+  ): Promise<OrderPage> {
+    const matches = `merchant_id = $1
+      AND ($2::timestamptz IS NULL OR created_at >= $2)
+      AND ($3::timestamptz IS NULL OR created_at < $3)`;
+    const values = [merchantId, from ?? null, until ?? null];
     const rows = await this.database.query<OrderRow>(
-      `SELECT * FROM merchants.orders
-       WHERE merchant_id = $1 ORDER BY sequence DESC LIMIT $2`,
-      [merchantId, limit],
+      `SELECT * FROM merchants.orders WHERE ${matches}
+       ORDER BY sequence DESC LIMIT $4 OFFSET $5`,
+      [...values, limit, offset],
     );
-    return rows.map(toOrder);
+    const [count] = await this.database.query<{ total: number }>(
+      `SELECT count(*)::bigint AS total FROM merchants.orders WHERE ${matches}`,
+      values,
+    );
+    return { orders: rows.map(toOrder), total: count?.total ?? 0 };
   }
 
   async sumSettlements(merchantId: string): Promise<SettlementTotals> {
