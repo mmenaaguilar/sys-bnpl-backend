@@ -36,14 +36,14 @@ export class BusinessController {
     return this.accounts.findManagedBy(user.id);
   }
 
-  /** Con la primera, un cliente pasa a ser dueño. */
+  /** Con la primera, un cliente pasa a ser dueño. Las direcciones son opcionales. */
   @AllowRoles('customer')
   @Post()
   register(@CurrentUser() user: AuthenticatedUser, @Body() body: unknown) {
-    const { company } = (body ?? {}) as Record<string, unknown>;
+    const data = (body ?? {}) as Record<string, unknown>;
     return this.accounts.register(user.id, {
-      ...parseSettings(body),
-      company: parseCompany(company),
+      ...parseSettings({ returnOrigins: [], webhookUrl: '', ...data }),
+      company: parseCompany(data.company),
     });
   }
 

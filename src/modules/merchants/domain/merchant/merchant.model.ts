@@ -17,9 +17,12 @@ export interface Company {
 
 export interface MerchantSettings {
   readonly name: string;
-  /** Orígenes a los que se puede devolver al cliente, como `https://tienda.pe`. */
+  /**
+   * Orígenes a los que se puede devolver al cliente, como `https://tienda.pe`.
+   * Vacío hasta que se completan.
+   */
   readonly returnOrigins: readonly string[];
-  /** Dirección que recibe los avisos. */
+  /** Dirección que recibe los avisos. Vacía hasta que se completa. */
   readonly webhookUrl: string;
 }
 
