@@ -5,9 +5,18 @@ services:
       context: .
       target: development
     init: true
+    command: sh -c "npm run db:migrate && exec npx nest start --watch"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - path: .env
+        required: false
     environment:
       NODE_ENV: development
       PORT: 3000
+      DATABASE_URL: postgresql://sys_bnpl:${POSTGRES_PASSWORD:-}@postgres:5432/sys_bnpl
+      LOCAL_STORES_HOST: host.docker.internal
     ports:
       - '127.0.0.1:${PORT:-3000}:3000'
     cap_drop: [ALL]
@@ -21,8 +30,34 @@ services:
         - action: sync
           path: ./test
           target: /app/test
+        - action: sync+restart
+          path: ./database/migrations
+          target: /app/database/migrations
         - action: rebuild
           path: ./package-lock.json
+
+  setup:
+    build:
+      context: .
+      target: development
+    profiles: [setup]
+    command: node scripts/setup-env.mjs /project
+    network_mode: none
+    volumes:
+      - .:/project
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+  test:
+    build:
+      context: .
+      target: development
+    profiles: [test]
+    command: npm test
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
 
   postgres:
     image: postgres:18.7-alpine

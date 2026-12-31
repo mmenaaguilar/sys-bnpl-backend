@@ -8,22 +8,35 @@ Requiere Node.js 24 o superior.
 
 ```bash
 npm ci
-cp .env.example .env
+node scripts/setup-env.mjs
 npm run start:dev
 ```
 
 ## Con Docker (opcional)
 
-No necesita Node.js ni `.env`. Con Docker Desktop abierto:
+Abre el backend y PostgreSQL, ya conectados. No necesita Node.js. Con Docker Desktop abierto, la primera vez crea tu `.env`, con claves nuevas para la base y para cifrar; si ya tienes uno, no lo toca:
+
+```bash
+docker compose run --build --rm setup
+```
+
+Desde entonces basta con:
 
 ```bash
 docker compose up --build --watch
 ```
 
-La API queda en `http://localhost:3000`, solo accesible desde tu computadora, y se recarga al guardar en `src`. Para ejecutar las pruebas dentro del contenedor:
+Espera a la base, aplica las migraciones que falten y arranca. La API queda en `http://localhost:3000`, solo accesible desde tu computadora, y se recarga al guardar en `src`. Usa la misma base que `npm run start:dev`, así que los datos se conservan al cambiar de uno a otro; no abras los dos a la vez.
+
+- Las claves de las pasarelas, Google y Resend son opcionales. Para entrar a la gestión, pon tu correo en `ADMIN_EMAIL`.
+- Guarda tu `.env`: sin su `ENCRYPTION_KEY` no se pueden leer los secretos guardados, y la clave de la base no cambia aunque la edites.
+- Dentro de Docker, `localhost` es el propio contenedor. Por eso `compose.yaml` define `LOCAL_STORES_HOST`, con la que los avisos llegan a las tiendas de tu computadora. Solo vale al desarrollar.
+- El front y las tiendas de prueba se abren desde su repositorio.
+
+Para ejecutar las pruebas dentro del contenedor:
 
 ```bash
-docker compose run --build --rm backend npm test
+docker compose run --build --rm test
 ```
 
 La imagen de desarrollo incluye `procps` porque NestJS usa `ps` para cerrar el proceso anterior al recargar.
@@ -34,7 +47,7 @@ La imagen de producción se construye con `docker build --target production .`. 
 
 Sin `DATABASE_URL` los datos se guardan en memoria y se borran al reiniciar; solo se permite en `development` y `test`. Para guardarlos en PostgreSQL, con Docker Desktop abierto:
 
-1. Pon en `.env` una clave sin símbolos en `POSTGRES_PASSWORD` y la misma en `DATABASE_URL=postgresql://sys_bnpl:<clave>@localhost:5434/sys_bnpl`. En `ENCRYPTION_KEY`, 64 caracteres hexadecimales al azar.
+1. Ejecuta `node scripts/setup-env.mjs` si aún no tienes `.env`. Si ya lo tienes, pon en él una clave sin símbolos en `POSTGRES_PASSWORD` y la misma en `DATABASE_URL=postgresql://sys_bnpl:<clave>@localhost:5434/sys_bnpl`. En `ENCRYPTION_KEY`, 64 caracteres hexadecimales al azar.
 2. Inicia PostgreSQL: `docker compose up --detach --wait postgres`.
 3. Aplica las migraciones: `npm run db:migrate`. Repítelo cuando haya una nueva; sin ella la aplicación no arranca.
 

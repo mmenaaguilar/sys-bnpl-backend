@@ -13,7 +13,15 @@ import { publicLookup } from './public-lookup.js';
 
 export const SIGNATURE_HEADER = 'x-sys-bnpl-signature';
 
+export interface WebhookSenderOptions {
+  /** Permite enviar a esta computadora, para desarrollar. */
+  readonly allowsLocal: boolean;
+  /** Reemplaza a `localhost` al conectar: en Docker, es el propio contenedor. */
+  readonly localHost?: string;
+}
+
 const TIMEOUT_MS = 5_000;
+const LOCAL_HOSTS = ['localhost', '127.0.0.1'];
 const isSuccess = (status: number) => status >= 200 && status < 300;
 
 /**
@@ -23,8 +31,7 @@ const isSuccess = (status: number) => status >= 200 && status < 300;
 export class MerchantWebhookSender implements MerchantWebhook {
   private readonly logger = new Logger(MerchantWebhookSender.name);
 
-  /** Con `allowsLocal` puede enviar a esta computadora, para desarrollar. */
-  constructor(private readonly options: { readonly allowsLocal: boolean }) {}
+  constructor(private readonly options: WebhookSenderOptions) {}
 
   async send(
     merchant: MerchantData,
@@ -81,16 +88,19 @@ export class MerchantWebhookSender implements MerchantWebhook {
     body: string,
     headers: Record<string, string>,
   ): Promise<number> {
-    const { allowsLocal } = this.options;
+    const { allowsLocal, localHost } = this.options;
     if (!allowsLocal && isIP(url.hostname.replace(/[[\]]/g, ''))) {
       return Promise.reject(new Error('Una IP no pasa por la búsqueda.'));
     }
+    const isLocal = allowsLocal && LOCAL_HOSTS.includes(url.hostname);
     const send = url.protocol === 'https:' ? requestHttps : requestHttp;
     return new Promise((resolve, reject) => {
       const request = send(url, {
         method: 'POST',
+        ...(isLocal && localHost && { hostname: localHost }),
         headers: {
           ...headers,
+          host: url.host,
           'content-type': 'application/json',
           'content-length': Buffer.byteLength(body),
         },

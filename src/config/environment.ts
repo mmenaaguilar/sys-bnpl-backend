@@ -11,6 +11,12 @@ export const environment = {
   get isLocal(): boolean {
     return ['development', 'test'].includes(process.env.NODE_ENV ?? '');
   },
+  /** Dónde está esta computadora, vista desde Docker, o `undefined` fuera de él. */
+  get localStoresHost(): string | undefined {
+    return environment.isLocal
+      ? process.env.LOCAL_STORES_HOST || undefined
+      : undefined;
+  },
   /** Clave que cifra los secretos guardados: 32 bytes en hexadecimal. */
   get encryptionKey(): string | undefined {
     return process.env.ENCRYPTION_KEY || undefined;

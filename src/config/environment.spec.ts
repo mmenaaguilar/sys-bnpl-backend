@@ -15,6 +15,15 @@ describe('environment', () => {
     expect(environment.frontUrl).toBe(expected);
   });
 
+  it('solo busca tiendas en esta computadora al desarrollar', () => {
+    vi.stubEnv('LOCAL_STORES_HOST', 'host.docker.internal');
+    vi.stubEnv('NODE_ENV', 'development');
+    expect(environment.localStoresHost).toBe('host.docker.internal');
+
+    vi.stubEnv('NODE_ENV', 'production');
+    expect(environment.localStoresHost).toBeUndefined();
+  });
+
   it('activa Mercado Pago solo con su clave y el correo', () => {
     vi.stubEnv('MERCADO_PAGO_ACCESS_TOKEN', 'token');
     vi.stubEnv('MERCADO_PAGO_PAYER_EMAIL', '');

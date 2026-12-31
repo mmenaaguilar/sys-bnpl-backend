@@ -78,7 +78,10 @@ import { SalesService } from './services/sales/sales.service.js';
     {
       provide: MERCHANT_WEBHOOK,
       useFactory: () =>
-        new MerchantWebhookSender({ allowsLocal: environment.isLocal }),
+        new MerchantWebhookSender({
+          allowsLocal: environment.isLocal,
+          localHost: environment.localStoresHost,
+        }),
     },
   ],
   exports: [SalesService],

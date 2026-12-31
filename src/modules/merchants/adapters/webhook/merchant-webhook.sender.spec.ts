@@ -92,6 +92,23 @@ describe('MerchantWebhookSender', () => {
     });
   });
 
+  it('desde Docker busca en esta computadora a una tienda local', async () => {
+    const sendFrom = (localHost: string, webhookUrl: string) =>
+      new MerchantWebhookSender({ allowsLocal: true, localHost }).send(
+        { ...merchant, webhookUrl },
+        notice,
+        now,
+      );
+    const { port } = new URL(merchant.webhookUrl);
+
+    const local = `http://localhost:${port}/webhook`;
+    expect(await sendFrom('127.0.0.1', local)).toBe(true);
+    expect(await sendFrom('no-existe.invalid', local)).toBe(false);
+    const other = `http://127.0.0.2:${port}/webhook`;
+    expect(await sendFrom('127.0.0.1', other)).toBe(false);
+    expect(received).toHaveLength(1);
+  });
+
   it.each([500, 404, 302])('no da por entregado un %s', async (code) => {
     status = code;
 
