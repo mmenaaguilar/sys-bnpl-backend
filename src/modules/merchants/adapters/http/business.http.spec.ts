@@ -182,6 +182,12 @@ describe('Panel de tiendas', () => {
       admin,
     ).expect(422);
     await call('get', `${path}/activity`, rosa).expect(200);
+    const page = await call('get', `${path}/orders?page=1&size=5`, rosa);
+    expect(page.body).toMatchObject({
+      orders: [{ merchantOrderId: 'C-1' }],
+      total: 1,
+    });
+    await call('get', `${path}/orders?page=0`, rosa).expect(400);
   });
 
   it('las claves se ven una sola vez', async () => {

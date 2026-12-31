@@ -31,6 +31,11 @@ export interface MerchantActivity {
   /** Comisión de las ventas nuevas. */
   readonly commissionPercent: number;
   readonly totals: SettlementTotals;
+}
+
+export interface MerchantOrderPage {
   /** Los más recientes primero. */
   readonly orders: readonly MerchantOrder[];
+  /** Cuántos hay en todas las páginas. */
+  readonly total: number;
 }

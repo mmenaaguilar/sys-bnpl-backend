@@ -23,6 +23,7 @@ import {
 } from '../../contracts/notice-repository.interface.js';
 import {
   ORDER_REPOSITORY,
+  type OrderFilter,
   type OrderRepository,
 } from '../../contracts/order-repository.interface.js';
 import { NoticeNotFoundError } from '../../domain/notice/notice.errors.js';
@@ -32,10 +33,13 @@ import {
 } from '../../domain/notice/notice.events.js';
 import type { Notice } from '../../domain/notice/notice.js';
 import { StoresService } from '../stores/stores.service.js';
-import type { MerchantActivity, NoticeSummary } from './activity.model.js';
+import type {
+  MerchantActivity,
+  MerchantOrderPage,
+  NoticeSummary,
+} from './activity.model.js';
 
 const { commissionPercent, maxNoticeFailures } = businessRules.merchant;
-const RECENT_ORDERS = 100;
 
 /**
  * Ventas, pagos y avisos de una tienda, para quienes la manejan. Para los demás
@@ -55,15 +59,26 @@ export class ActivityService {
 
   async get(accountId: string, merchantId: string): Promise<MerchantActivity> {
     await this.accounts.findManaged(accountId, merchantId);
-    const orders = await this.orders.findRecent(merchantId, RECENT_ORDERS);
+    return {
+      commissionPercent,
+      totals: await this.orders.sumSettlements(merchantId),
+    };
+  }
+
+  async getOrders(
+    accountId: string,
+    merchantId: string,
+    filter: OrderFilter,
+  ): Promise<MerchantOrderPage> {
+    await this.accounts.findManaged(accountId, merchantId);
+    const { orders, total } = await this.orders.findPage(merchantId, filter);
     const notices = new Map(
       (await this.notices.findByOrders(orders.map(({ id }) => id))).map(
         (notice) => [notice.toData().orderId, notice],
       ),
     );
     return {
-      commissionPercent,
-      totals: await this.orders.sumSettlements(merchantId),
+      total,
       orders: orders.map((order) => {
         const { id, merchantOrderId, description, status, createdAt, amount } =
           order.toData();
