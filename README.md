@@ -1,6 +1,8 @@
 # sys-bnpl: backend
 
-Backend de una plataforma de compra en cuotas (BNPL, «compre ahora, pague después»). Una tienda en línea la integra como medio de pago mediante una página de pago alojada (*checkout page*): al elegirla, el cliente pasa de la tienda a la plataforma, revisa el cronograma, acepta las condiciones y paga la primera de 4 cuotas, sin necesidad de una tarjeta de crédito. Luego regresa a la tienda, que recibe la confirmación del pago. La tienda cobra el total de la venta, menos una comisión, y la plataforma asume el riesgo de impago.
+Backend de una plataforma de financiamiento en el punto de venta bajo el modelo BNPL («compre ahora, pague después»). Los comercios electrónicos la integran como medio de pago a través de una página de pago alojada (*checkout page*), a la que se redirige al cliente para evaluar su cupo, formalizar el crédito y cobrar la primera de cuatro cuotas quincenales sin intereses.
+
+La plataforma otorga el crédito directamente, sin depender de la línea de una tarjeta bancaria. Una vez confirmado el primer pago, notifica al comercio, le liquida el importe de la venta menos una comisión y asume tanto la cobranza de las cuotas restantes como el riesgo de impago.
 
 ## Funciones principales
 
