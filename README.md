@@ -1,16 +1,21 @@
 # sys-bnpl: backend
 
-Backend de una plataforma de compra en cuotas (BNPL, *buy now, pay later*). Una tienda en línea la agrega como medio de pago: su cliente divide la compra en 4 cuotas y paga la primera al momento, sin tarjeta de crédito. La tienda recibe el total, menos una comisión, y la plataforma asume el riesgo de que el cliente no pague.
+Backend de una plataforma de compra en cuotas (BNPL, «compre ahora, pague después»). Una tienda en línea la integra como medio de pago mediante una página de pago alojada (*checkout page*): al elegirla, el cliente pasa de la tienda a la plataforma, revisa el cronograma, acepta las condiciones y paga la primera de 4 cuotas, sin necesidad de una tarjeta de crédito. Luego regresa a la tienda, que recibe la confirmación del pago. La tienda cobra el total de la venta, menos una comisión, y la plataforma asume el riesgo de impago.
 
-Se encarga de:
+## Funciones principales
 
-- **Clientes:** decide cuánto puede comprar cada uno, con un cupo y puntos que suben al pagar a tiempo.
-- **Cuotas:** vencen cada 15 días, sin interés. Maneja recordatorios, mora, pérdidas y devoluciones.
-- **Pagos:** se cobra con Mercado Pago, PayPal, Stripe o una pasarela simulada, sin cobrar dos veces la misma cuota.
-- **Tiendas:** registran sus pedidos con una clave y reciben un aviso firmado cuando el pago se confirma.
+- **Checkout:** entrega a la tienda el enlace de la página de pago y calcula las condiciones que se muestran en ella.
+- **Evaluación crediticia:** determina el cupo de cada cliente y lo ajusta según su historial de pagos.
+- **Créditos:** administra las cuotas, que vencen cada 15 días y no generan intereses, además de los recordatorios, la mora, las pérdidas y las devoluciones.
+- **Pagos:** integra Mercado Pago, PayPal, Stripe y una pasarela simulada, con controles para no cobrar dos veces la misma cuota.
+- **Tiendas:** autentica a cada comercio con una clave propia y le notifica el resultado de sus pedidos mediante avisos firmados (*webhooks*).
 - **Contabilidad:** registra cada movimiento de dinero.
 
-Está hecho con NestJS, TypeScript y PostgreSQL, como monolito modular. Es un proyecto de portafolio: el dinero es siempre de prueba y el pago a las tiendas se simula. La aplicación web y dos tiendas de ejemplo están en [frontend-sys-bnpl](https://github.com/mmenaaguilar/frontend-sys-bnpl).
+## Arquitectura
+
+Es un **monolito modular** desarrollado con NestJS, TypeScript y PostgreSQL. Cada módulo sigue una **arquitectura hexagonal** (puertos y adaptadores): las reglas de negocio no dependen del framework, de la base de datos ni de las pasarelas, que se conectan como adaptadores reemplazables. Los módulos se comunican solo por su interfaz pública o por eventos, y pruebas automáticas verifican estos límites. El dominio aplica patrones tácticos de **DDD**, como entidades y objetos de valor.
+
+Es un proyecto de portafolio: todo el dinero es de prueba y el pago a las tiendas se simula. La aplicación web, que incluye la página de pago, y dos tiendas de ejemplo se encuentran en [frontend-sys-bnpl](https://github.com/mmenaaguilar/frontend-sys-bnpl).
 
 ## Empezar
 
