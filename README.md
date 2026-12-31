@@ -1,6 +1,16 @@
 # sys-bnpl: backend
 
-"Compra hoy y paga en cuotas, sin tarjeta de crédito." API en NestJS de un proyecto de portafolio. Todo el dinero es de prueba.
+Backend de una plataforma de compra en cuotas (BNPL, *buy now, pay later*). Una tienda en línea la agrega como medio de pago: su cliente divide la compra en 4 cuotas y paga la primera al momento, sin tarjeta de crédito. La tienda recibe el total, menos una comisión, y la plataforma asume el riesgo de que el cliente no pague.
+
+Se encarga de:
+
+- **Clientes:** decide cuánto puede comprar cada uno, con un cupo y puntos que suben al pagar a tiempo.
+- **Cuotas:** vencen cada 15 días, sin interés. Maneja recordatorios, mora, pérdidas y devoluciones.
+- **Pagos:** se cobra con Mercado Pago, PayPal, Stripe o una pasarela simulada, sin cobrar dos veces la misma cuota.
+- **Tiendas:** registran sus pedidos con una clave y reciben un aviso firmado cuando el pago se confirma.
+- **Contabilidad:** registra cada movimiento de dinero.
+
+Está hecho con NestJS, TypeScript y PostgreSQL, como monolito modular. Es un proyecto de portafolio: el dinero es siempre de prueba y el pago a las tiendas se simula. La aplicación web y dos tiendas de ejemplo están en [frontend-sys-bnpl](https://github.com/mmenaaguilar/frontend-sys-bnpl).
 
 ## Empezar
 
@@ -186,7 +196,3 @@ node -e "console.log(crypto.randomBytes(32).toString('hex'))"
 ```
 
 Los avisos van a `DEMO_MERCHANT_URL/webhooks/sys-bnpl` con la cabecera `x-sys-bnpl-signature: t=<segundos>,v1=<firma>`. La firma es el HMAC-SHA256 de `<segundos>.<cuerpo>` con el secreto de avisos. La tienda debe comprobarla e ignorar los avisos antiguos y los que tengan un `id` repetido.
-
-## Estado
-
-Fase 5: base común, contabilidad (`accounting`), evaluación crediticia (`risk`), pagos (`payments`) con la pasarela simulada, tiendas (`merchants`) y compras en cuotas (`credits`). El recorrido completo ya funciona.

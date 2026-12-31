@@ -15,7 +15,7 @@ description: Cierra una fase o rama de sys-bnpl con las comprobaciones, la revis
    - `npm run test:db`, con Docker Desktop abierto
 3. **Arranca la aplicación** y prueba las rutas nuevas, también sin usuario y con el recurso de otro cliente. Si cambió algo de Docker, la configuración o el arranque, repítelo con `docker compose up --build --watch`.
 4. **Revisa los cambios** con `git status` y `git diff main`: sin claves, archivos temporales ni cambios en el interior de otro módulo.
-5. **Actualiza** el estado en `README.md` y, si algo cambió con acuerdo del usuario, `../plan.md`.
+5. **Actualiza** `README.md` si cambió cómo se usa el proyecto y, si algo cambió con acuerdo del usuario, `../plan.md`.
 6. **Registra** el trabajo en la rama actual.
 7. **Informa** en español sencillo: qué quedó hecho, resultado real de las pruebas, diferencias con el plan y pendientes.
 8. **Pide aprobación y detente.** No integres ni empieces la fase siguiente sin ella.
